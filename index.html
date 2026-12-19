@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Origami in 3D</title>
+<meta name="description" content="Watch origami models fold step by step in 3D. Rotate them, scrub, and go forwards or backwards one fold at a time.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23e8503a' d='M2 24 16 4l14 20z'/%3E%3Cpath fill='%23fff' d='M16 4 9 24h14z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<aside id="library" aria-label="Model library">
+  <header>
+    <h1>Origami</h1>
+    <button id="close" class="icon" aria-label="Close library">✕</button>
+    <input id="search" type="search" placeholder="Search models" aria-label="Search models">
+    <select id="cat" aria-label="Category"></select>
+  </header>
+  <div id="grid"></div>
+</aside>
+<main>
+  <canvas id="view" aria-label="3D view of the paper. Drag to rotate, scroll to zoom."></canvas>
+  <div id="top">
+    <button id="menu" class="pill">Models</button>
+    <div id="title"><h2></h2><p></p></div>
+  </div>
+  <div id="tools">
+    <div id="swatches" role="group" aria-label="Paper colour"></div>
+    <button id="above" class="pill">From above</button>
+    <button id="reset" class="pill">Reset view</button>
+  </div>
+  <section id="player" aria-label="Folding steps">
+    <p id="step" aria-live="polite"><b></b><span></span></p>
+    <div id="track"><div id="ticks"></div><input id="scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Position in the folding sequence"></div>
+    <div id="buttons">
+      <button id="first" class="icon" aria-label="Back to flat paper" title="Back to flat paper (Home)"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z"/></svg></button>
+      <button id="prev" class="icon" aria-label="Previous step" title="Unfold one step (←)"><svg viewBox="0 0 24 24"><path d="M15 5 6 12l9 7"/></svg></button>
+      <button id="play" aria-label="Play" title="Play or pause (Space)"><svg viewBox="0 0 24 24"><path class="p" d="M7 4v16l13-8z"/><path class="q" d="M7 4h4v16H7zM14 4h4v16h-4z"/></svg></button>
+      <button id="next" class="icon" aria-label="Next step" title="Fold one step (→)"><svg viewBox="0 0 24 24"><path d="m9 5 9 7-9 7"/></svg></button>
+      <button id="last" class="icon" aria-label="Finished model" title="Finished model (End)"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></svg></button>
+      <label id="speed">Speed <select aria-label="Speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    </div>
+  </section>
+</main>
+<noscript>This viewer needs JavaScript.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
