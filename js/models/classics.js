@@ -1,5 +1,5 @@
-// Easy to intermediate figures built on the traditional bases: kite, fish base, square base and frog base. The helmet is the traditional
-// one; the others are this app's own versions of well-known subjects. Each is folded from one uncut square.
+// Easy to intermediate figures built on the traditional bases: kite, fish base, square base and frog base. The helmet and the cicada
+// are traditional; the others are this app's own versions of well-known subjects. Each is folded from one uncut square.
 import { H, Q1, Q2, t, ray, bend, mirror, tipAt, triDown, triUp, kite, kiteDown, cross4, prelim } from './figures.js';
 import { frogBase, limbs, pairs, tuck, boat } from './figurines.js';
 const list = [], add = (name, level, color, build, o = {}) => list.push({ name, cat: 'Classics', level, color, build, view: [38, 18], ...o });
@@ -35,4 +35,11 @@ add('Sailboat', EASY, '#2f7fc1', p => { prelim(p); p.rot('Turn it round, so that
   .back('Fold the last corner down behind. Two sails are left standing.', [-1, .5], [1, .5], [0, .95], 1).back('Fold the bottom corner behind, for a flat keel to stand on.', [-1, .12], [1, .12], [0, .03]); p.pose(UP, 90, 0, 0); }, { view: [25, 12] });
 add('Frog', MID, '#6aa536', p => { frogBase(p); limbs(p, pairs([-.52, [160, .16], [205]], [-.56, [205, .2], [255, .13], [195]]),
   { F: ['They become the front legs.', 'Open each point a little and turn it up and out, inside out.', 'Bend the ends outwards for the feet.'], B: ['They become the long hind legs.', 'Turn them out to the sides.', 'Bend the knees.', 'Bend the ends out again: big feet, ready to jump.'] }); }, { up: 'color', tint: .08, view: [25, 48] });
+add('Cicada', EASY, '#7a8f3c', p => triUp(p).sym('Fold the side corners up to the top.', [0, 0], [-.5, .5], [-.95, .02])
+  .sym('Fold both points down again, a little outwards: the wings.', [-.5, .5], [0, .4], [-.04, .9], 2).fold('Fold the front layer of the top corner down.', [-1, .6], [1, .6], [0, .95], 1).fold('Fold the last layer down too, a little higher, so that a strip of the first one shows.', [-1, .69], [1, .69], [0, .95], 1)
+  .symBack('Fold both sides behind for a slim body.', [-.2, .69], [-.32, 0], [-.45, .5]), { view: [16, 50] });
+add('Owl', EASY, '#8a6a45', p => { p.start('diamond').pre('Fold in half from side to side, then unfold.', [[[0, -1], [0, 1], [-.5, 0]]]); p.sym('Fold both side corners in a little.', [-.6, 1], [-.6, -1], [-.95, 0]); p.sym('Fold both sides in once more: the wings. The white in between is the breast.', [-.24, .76], [-.46, -.5], [-.6, 0]);
+  p.fold('Fold the top corner down for the beak. The corners at the sides become the ears.', [-1, .76], [1, .76], [0, .95]); p.fold('Fold the head down over the breast.', [-1, .34], [1, .34], [0, .7]); p.fold('Fold it back up a little lower, so that the head overlaps the wings.', [-1, .22], [1, .22], [0, -.05], 2);
+  p.fold('Fold the bottom corner up: the feet.', [-1, -.6], [1, -.6], [0, -.95]); p.pose(UP, 90, 0, 0); }, { view: [16, 10] });
+add('Crow', MID, '#2b2d33', p => { fishBase(p); onSide(p); tuck(p, false, .3, [[40, .34], [-35]], ['Push the front end up a little inside: the neck.', 'Tuck its tip forward and down: head and beak.']); p.rot('Tilt it: a crow sits upright.', 20); p.pose(UP, 90, 0, 0); fins(p, 'wings', 24); }, { view: [28, 14] });
 export default list;

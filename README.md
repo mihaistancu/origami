@@ -1,6 +1,6 @@
 # Origami in 3D
 
-A web app that shows how 24 origami figures are folded, one step at a time, in 3D. They range from a penguin with 7 folds to eleven figures designed for this app that take 40 to 78. Every one is folded from one whole square, without cutting.
+A web app that shows how 27 origami figures are folded, one step at a time, in 3D. They range from a penguin with 7 folds to eleven figures designed for this app that take 40 to 78. Every one is folded from one whole square, without cutting.
 
 - Turn the piece and zoom at any moment, including halfway through a fold. The light stays with you, so every side you turn towards you is lit
 - Step forwards or backwards, play the whole sequence, or drag the slider to any point
@@ -32,7 +32,7 @@ Then open http://localhost:4173. You need Node 18 or later. There is nothing to 
 | Group | Models |
 | --- | --- |
 | Inventions | Swan (44), Sea Monster (40), Hummingbird (51), Peacock (61), Wyvern (53), Flamingo (64), Ostrich (64), Stag Beetle (66), Scorpion (71), Octopus (78), Moon Rocket (70) |
-| Classics | Samurai Helmet (10), Classic Swan (12), Duck (10), Penguin (7), Sailboat (12), all easy; Whale (15), Seal (18), Frog (70), all intermediate |
+| Classics | Samurai Helmet (10), Classic Swan (12), Duck (10), Penguin (7), Sailboat (12), Cicada (9), Owl (9), all easy; Whale (15), Seal (18), Crow (16), Frog (70), all intermediate |
 | Figures | Crane (27), Flapping Bird (27), Standing Crane (27), Dragon (43), Phoenix (43) |
 
 A model has to meet these rules to be included:
@@ -45,7 +45,7 @@ A model has to meet these rules to be included:
 
 The third and fourth are judged by eye. There is no accepted measure of beauty in origami.
 
-The library holds traditional models, variations on them, and figurines designed for this app. Of the Classics, the Samurai Helmet is the traditional design; the others are this app's own versions of well-known subjects on traditional bases. Works by living designers are left out because their diagrams and crease patterns need the designer's permission.
+The library holds traditional models, variations on them, and figurines designed for this app. Of the Classics, the Samurai Helmet and the Cicada are traditional designs; the others are this app's own versions of well-known subjects on traditional bases. Works by living designers are left out because their diagrams and crease patterns need the designer's permission.
 
 ## The video catalog
 
@@ -67,7 +67,7 @@ Each one starts from a base with as many points as the figure needs, and every p
 
 The limbs of the frog-base figures show both sides of the paper in turn, so these are folded from paper dyed through: the inner side is a slightly lighter tone of the same colour.
 
-The Whale and the Seal use the fish base. It is made with two rabbit ears: a corner stands up and is laid down as a small loose flap. Four creases meet in one point there, so once one of them turns, the angles of the other three are given, and no panel has to bend.
+The Whale, the Seal and the Crow use the fish base. It is made with two rabbit ears: a corner stands up and is laid down as a small loose flap. Four creases meet in one point there, so once one of them turns, the angles of the other three are given, and no panel has to bend.
 
 ## How it works
 
