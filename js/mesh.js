@@ -7,7 +7,6 @@
 // For every movement of the hands the paper is cut into small triangles along lines that follow the fold being made, fine beside the
 // crease and wider further out. All layers are cut along the same lines, so they bend in the same places and never poke through each other.
 import * as THREE from 'three';
-import { hump } from './motion.js';
 import { EPS, ap, close, sdist } from './engine.js';
 import { bow, REACH } from './press.js';
 import { paperMaterial } from './studio.js';
@@ -452,11 +451,8 @@ export class PaperMesh {
     // the drawing also needs to know where every point was in the picture before
     if (!other) B.turn(); B.show(M, t > 0 && t < 1 && M.now ? M.now.act.seam : null); if (other) B.turn(true); this.uni.uMoved.value = 1;
     this.uni.uFade.value = cut ? act.fade : 0; if (cut) this.uni.uCut.value.forEach((v, k) => { const l = s.motion.lines[k]; if (!l) { v.set(0, 0, 1); return; } const [a, b] = l, g = Math.sign(sdist(a, b, s.motion.keep)), L = Math.hypot(b[0] - a[0], b[1] - a[1]); v.set(-(b[1] - a[1]) * g / L, (b[0] - a[0]) * g / L, ((b[1] - a[1]) * a[0] - (b[0] - a[0]) * a[1]) * g / L + 2e-4); });
-    const P = B.P, lo = this.lo ||= [0, 0, 0], hi = this.hi ||= [0, 0, 0]; lo.fill(1e9); hi.fill(-1e9); for (let k = 0, e = B.n * 3; k < e; k += 3) for (let d = 0; d < 3; d++) { const v = P[k + d]; if (v < lo[d]) lo[d] = v; if (v > hi[d]) hi[d] = v; }
-    // height above the mat: resting on it, or picked up by the hands
-    const r0 = -M.low[i], r1 = -M.low[i + 1], now = M.now, w = t * t * (3 - 2 * t);
-    this.rise = t === 0 ? r0 : t === 1 ? r1 : Math.max(-lo[2], r0 + (r1 - r0) * w + (now && now.act.lift ? now.act.lift * hump(now.u, now.act.T, now.act.ramp) : 0));
-    this.rise += THICK / 2; this.top = cut ? THICK : hi[2] + this.rise;
+    // how far the paper reaches in every direction; the light is set up around it
+    const P = B.P, w = t * t * (3 - 2 * t), lo = this.lo ||= [0, 0, 0], hi = this.hi ||= [0, 0, 0]; lo.fill(1e9); hi.fill(-1e9); for (let k = 0, e = B.n * 3; k < e; k += 3) for (let d = 0; d < 3; d++) { const v = P[k + d]; if (v < lo[d]) lo[d] = v; if (v > hi[d]) hi[d] = v; }
     M.marks.forEach((q, k) => { if (k < 6) this.uni.uInkColor.value[k].w = i > q.step ? 1 : i === q.step ? w : 0; });
   }
   dispose() { this.bodies.forEach(b => b.dispose()); this.table.dispose(); this.mesh.material.dispose(); this.rear.material.dispose(); }
@@ -468,7 +464,6 @@ export class Pages {
   update(pos) { const [p, at] = this.story.find(pos), q = this.page(p); if (q !== this.now) { if (this.now) this.now.mesh.visible = false; q.mesh.visible = true; this.now = q; } q.update(at); }
   prepare(i, ms) { const [p, j] = this.story.where[i]; return this.page(p).prepare(j, ms); }
   set color(c) { this.tone = c; for (const q of this.pages) if (q) q.color = c; }
-  get rise() { return this.now.rise; } get top() { return this.now.top; }
   dispose() { for (const q of this.pages) if (q) q.dispose(); }
 }
 // paper lies on the table: its x stays x, its y points away from the viewer, its z points up

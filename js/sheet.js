@@ -44,11 +44,13 @@ export class Sheet {
     this.twist = board ? 0 : Math.min(0.05, 0.04 * this.half * carry / this.D);   // a narrow flap can hardly twist
     this.frames = [];
   }
+  // how high the hands lift a model that is turned over
+  raise(t) { const u = Math.min(1, t / this.carry); return this.D * Math.sin(PI * jerk(u)) * 1.02 + 0.14 * Math.sin(PI * u) ** 2; }
   // where hand g is at time t: x, z and the angle of the paper between its fingers
   hand(g, t) {
     const u = jerk(t / this.carry), D = this.D;
     if (this.mode === 'flip') { // both hands lift the model, roll it over in the air and lay it down
-      const th = PI * u, c = Math.cos(th), s = Math.sin(th), hold = 1 - 0.03 * s * s, up = D * s * 1.02 + 0.14 * Math.sin(PI * Math.min(1, t / this.carry)) ** 2;
+      const th = PI * u, c = Math.cos(th), s = Math.sin(th), hold = 1 - 0.03 * s * s, up = this.raise(t);
       return [g.d * c * hold, up + g.d * s * hold, th];
     }
     // swing the edge over in an arc, staying a little inside full stretch so the paper curls

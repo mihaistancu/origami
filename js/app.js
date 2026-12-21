@@ -5,13 +5,13 @@ import { MODELS, CATEGORIES } from './models/index.js';
 import { PaperMesh, Pages, toTable } from './mesh.js';
 import { Studio, backdrop } from './studio.js';
 import { Looks } from './looks.js';
+import { View, zoom } from './view.js';
 import { simulated, loadSheet, SimSheet } from './simsheet.js';
 
 const $ = s => document.querySelector(s);
 const COLORS = [['Vermilion', '#e8503a'], ['Marigold', '#f2a81d'], ['Sky', '#3f8fd2'], ['Violet', '#7b5cc4'], ['Pink', '#e7709f'], ['Leaf', '#7fb53b'], ['Charcoal', '#3c4450']];
 const cache = new Map();
 const load = m => { if (!cache.has(m.id)) cache.set(m.id, new Story(m)); return cache.get(m.id); };
-const viewOf = (model, i) => i > 0 && model.steps.slice(0, i).some(s => s.kind === 'q') ? (model.def.view || [28, 24]) : [0, 58];
 
 /* ---------- scene ---------- */
 const canvas = $('#view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }), studio = new Studio(renderer), looks = new Looks(renderer);
@@ -20,6 +20,7 @@ const camera = new THREE.PerspectiveCamera(32, 1, 0.03, 90);
 const orbit = new OrbitControls(camera, canvas); orbit.enableDamping = true; orbit.dampingFactor = 0.12; orbit.enablePan = false; orbit.minDistance = 0.7; orbit.maxDistance = 22;
 const holder = new THREE.Group(); scene.add(holder);
 
+let view = null, near = 0;   // near: how far the viewer has come closer to the finished figure
 let cur = null, paper = null, pos = 0, goal = 0, playing = false, speed = 1, color = null, free = false, dirty = true, anew = true, shown = -1;
 const ang = { az: 0, el: 58, d: 6.4 };
 const placeCamera = () => {
@@ -29,19 +30,11 @@ const placeCamera = () => {
 orbit.addEventListener('start', () => { free = true; });
 orbit.addEventListener('change', () => { dirty = true; });
 
-function draw(dt) {
-  const M = cur, i = Math.min(M.n - 1, Math.floor(pos)), t = pos - i, e = t * t * (3 - 2 * t), A = M.box[i], B = M.box[i + 1], mix = (a, b) => a + (b - a) * e;
+function draw() {
   if (pos !== shown) { paper.update(pos); if (sim.on && sim.sheet) sim.sheet.show(pos, paper.now); } shown = pos;
-  // centred, and zoom so small finished models still fill the view
-  const r = mix(A.r, B.r), z = Math.min(1.9, 1.42 / r), cx = mix(A.c[0], B.c[0]), cy = mix(A.c[1], B.c[1]);
-  holder.scale.setScalar(z); holder.position.set(-cx * z, paper.rise * z, cy * z); holder.quaternion.copy(toTable);
-  // follow the paper when the hands lift it, unless the viewer has taken over the camera
-  const h = free ? mix(A.hi[2] - A.lo[2], B.hi[2] - B.lo[2]) * z : paper.top * z, ty = h * 0.42;
-  if (Math.abs(orbit.target.y - ty) > 1e-4) { camera.position.y += ty - orbit.target.y; orbit.target.y = ty; }
-  if (!free) {
-    const v0 = viewOf(M, i), v1 = viewOf(M, i + 1); ang.az = mix(v0[0], v1[0]); ang.el = mix(v0[1], v1[1]);
-    ang.d = fit() * (1 + 0.2 * Math.max(0, h - 0.5)); placeCamera();
-  }
+  // the viewpoint stays the same while paper is folded (view.js), so the piece keeps still and only the fold moves
+  const v = view.at(pos, near * near * (3 - 2 * near)), z = zoom(v.r); holder.scale.setScalar(z); holder.position.set(-v.c[0] * z, -v.c[2] * z, v.c[1] * z); holder.quaternion.copy(toTable);
+  if (!free) { [ang.az, ang.el] = v.side; ang.d = fit(); placeCamera(); }
   { const far = camera.position.distanceTo(orbit.target), near = Math.max(.02, (far - 2) * .5); white.material.uniforms.uFar.value = far; if (Math.abs(near - camera.near) > camera.near * .1) { camera.near = near; camera.updateProjectionMatrix(); } }   // a tight range tells thin layers apart
 }
 const fit = () => 5.5 * Math.max(1, 1.02 / Math.min(1.4, camera.aspect)) * 1.12;
@@ -77,12 +70,12 @@ function labels() {
   const hash = '#' + cur.def.id + (Math.round(pos) ? '/' + Math.round(pos) : ''); if (pos === goal && location.hash !== hash) history.replaceState(null, '', hash);
 }
 const still = matchMedia('(prefers-reduced-motion: reduce)');
-function go(to) { playing = false; goal = Math.max(0, Math.min(cur.n, to)); if (still.matches) { pos = goal; anew = true; } dirty = true; }
+function go(to) { playing = false; goal = Math.max(0, Math.min(cur.n, to)); if (still.matches) { pos = goal; near = +(pos === cur.n); anew = true; } dirty = true; }
 const next = () => go(goal > pos ? goal + 1 : Math.floor(pos + 1e-6) + 1);
 const prev = () => go(goal < pos ? goal - 1 : Math.ceil(pos - 1e-6) - 1);
-function toggle() { if (playing) { playing = false; goal = pos; } else { if (pos >= cur.n) pos = 0; playing = true; goal = cur.n; } dirty = true; }
+function toggle() { if (playing) { playing = false; goal = pos; } else { if (pos >= cur.n) { pos = near = 0; anew = true; } playing = true; goal = cur.n; } dirty = true; }
 $('#next').onclick = next; $('#prev').onclick = prev; ui.play.onclick = toggle;
-const jump = p => { playing = false; if (Math.abs(p - pos) > .1) anew = true; pos = goal = p; dirty = true; };
+const jump = p => { playing = false; if (Math.abs(p - pos) > .1) anew = true; pos = goal = p; near = +(p === cur.n); dirty = true; };
 $('#first').onclick = () => jump(0); $('#last').onclick = () => jump(cur.n);
 ui.scrub.oninput = () => jump(+ui.scrub.value);
 $('#speed select').onchange = e => { speed = +e.target.value; };
@@ -102,7 +95,9 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!cur) return;
-  if (pos !== goal) {
+  // once the last fold is done the viewer comes closer, and steps back again before anything is unfolded
+  const close = +(pos === cur.n && goal === cur.n); if (near !== close) { near = close ? Math.min(1, near + dt * speed / 1.2) : Math.max(0, near - dt * speed / .8); dirty = true; }
+  if (pos !== goal && near === 0) {
     if (rest > 0) rest -= dt * speed;
     else if (cur.prepare(busyStep())) {
       // steps run in real seconds; several queued steps play a little faster, never as a jump
@@ -116,8 +111,8 @@ function frame(now) {
   orbit.update(); ahead(dirty ? 3 : 9);
   // While something moves, the light and shadow already seen move along with it; after a jump, or in a new colour, the picture starts
   // anew. Once everything rests the picture is refined, then the graphics card may rest too.
-  if (look !== 'paper') { if (dirty) { dirty = false; draw(dt); labels(); const text = looks.render(look, camera, paper.now, ratio); if (legend.textContent !== text) legend.textContent = text; } return; }
-  if (dirty) { dirty = false; draw(dt); labels(); studio.render(scene, camera, paper.now, anew ? false : 'move'); anew = false; studio.develop(); pace(now); } else if (studio.n < STILL) { studio.render(scene, camera, paper.now, true); studio.develop(); }
+  if (look !== 'paper') { if (dirty) { dirty = false; draw(); labels(); const text = looks.render(look, camera, paper.now, ratio); if (legend.textContent !== text) legend.textContent = text; } return; }
+  if (dirty) { dirty = false; draw(); labels(); studio.render(scene, camera, paper.now, anew ? false : 'move'); anew = false; studio.develop(); pace(now); } else if (studio.n < STILL) { studio.render(scene, camera, paper.now, true); studio.develop(); }
 }
 // Sharp on fast graphics cards; on slow ones pictures in motion get fewer pixels, so that they stay smooth. If fewer pixels do
 // not help, the screen itself is slow (a browser may hold it at 30 pictures a second) and the sharp picture comes back for good.
@@ -133,9 +128,9 @@ new ResizeObserver(resize).observe(canvas.parentElement);
 const clock = M => { let t = 0; for (let i = 0; i < M.n; i++) t += M.seconds(i) + 0.5; return t < 75 ? `${Math.round(t / 5) * 5} seconds` : `${Math.round(t / 30) / 2} minutes`; };
 function open(id, at = 0) {
   const m = MODELS.find(x => x.id === id) || MODELS[0], M = load(m);
-  if (paper) { holder.remove(paper.mesh); paper.dispose(); } dropSim();
-  cur = M; paper = new Pages(M, color || m.color); holder.add(paper.mesh); shown = -1;
-  pos = goal = Math.min(M.n, at); playing = false; rest = 0; free = false; dirty = anew = true;
+  if (paper) { holder.remove(paper.mesh); paper.dispose(); }
+  cur = M; dropSim(); view = new View(M); paper = new Pages(M, color || m.color); holder.add(paper.mesh); shown = -1;
+  pos = goal = Math.min(M.n, at); near = +(pos === M.n); playing = false; rest = 0; free = false; dirty = anew = true;
   $('#title h2').textContent = m.name; $('#title p').textContent = `${M.folds} folds${M.cuts ? ` and ${['', 'one cut', 'two cuts'][M.cuts]}` : ''} in ${M.n} steps, ${clock(M)}.`;
   document.title = `${m.name} – Origami in 3D`;
   ui.scrub.max = M.n; ui.ticks.replaceChildren(...Array.from({ length: M.n + 1 }, (_, k) => { const t = document.createElement('i'); t.style.left = k / M.n * 100 + '%'; return t; }));
@@ -156,7 +151,7 @@ let photo = null;
 function thumb(m) {
   if (thumbs.has(m.id)) return thumbs.get(m.id);
   if (!photo) { photo = new Studio(renderer, studio); photo.setSize(SIZE, SIZE); }
-  const M = load(m).figure, p = new PaperMesh(M, m.color), b = M.box[M.n], v = viewOf(M, M.n); p.update(M.n, false);
+  const S = load(m), M = S.figure, p = new PaperMesh(M, m.color), b = M.box[M.n], v = new View(S).end.side; p.update(M.n, false);
   const posed = v[1] < 50, a = v[0] * Math.PI / 180, e = (posed ? v[1] : 78) * Math.PI / 180, d = b.r * 5.05;
   p.mesh.quaternion.copy(toTable); tscene.add(p.mesh);
   const c = new THREE.Vector3(b.c[0], b.c[2], -b.c[1]);

@@ -57,14 +57,14 @@ const qmul = (a, b) => [
   a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
   a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 const qaxis = (x, y, z, deg) => { const h = deg * DEG / 2, s = Math.sin(h); return [x * s, y * s, z * s, Math.cos(h)]; };
-function qslerp(a, b, t) {
+export function qslerp(a, b, t) {
   let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3], s = 1;
   if (d < 0) { d = -d; s = -1; }
   if (d > 0.9999) return b;
   const h = Math.acos(d), k = Math.sin(h), u = Math.sin((1 - t) * h) / k, v = s * Math.sin(t * h) / k;
   return a.map((x, i) => x * u + b[i] * v);
 }
-function qrot(q, v) {
+export function qrot(q, v) {
   const [x, y, z, w] = q, tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]);
   return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx];
 }
@@ -507,6 +507,7 @@ export class Story {
   }
   // which sheet is seen at a moment, and how far it has got. A sheet that is about to be cut is still the whole one.
   find(pos) { const i = Math.floor(pos), w = this.where[i]; if (pos > i || i === 0 || w && this.parts[w[0]].from === 0) return [w[0], w[1] + pos - i]; const [p, j] = this.where[i - 1]; return [p, j + 1]; }
+  acts(i) { const [p, j] = this.where[i]; return this.parts[p].acts(j); }
   seconds(i) { const [p, j] = this.where[i]; return this.parts[p].seconds(j); }
   prepare(i, ms) { const [p, j] = this.where[i]; return this.parts[p].prepare(j, ms); }
 }
@@ -777,13 +778,13 @@ class Model {
   }
   // resting bounding boxes, used to frame the camera
   _bounds() {
-    this.box = []; this.low = [];
+    this.box = [];
     for (let i = 0; i <= this.n; i++) {
       const P = this.sample(Math.max(0, i - 1), i ? 1 : 0), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
       for (let k = 0; k < P.length; k++) { lo[k % 3] = Math.min(lo[k % 3], P[k]); hi[k % 3] = Math.max(hi[k % 3], P[k]); }
       const c = lo.map((x, d) => (x + hi[d]) / 2); let r = 0;
       for (let k = 0; k < P.length; k += 3) r = Math.max(r, Math.hypot(P[k] - c[0], P[k + 1] - c[1], P[k + 2] - c[2]));
-      this.box.push({ c, r, lo, hi }); this.low.push(lo[2]);
+      this.box.push({ c, r, lo, hi });
     }
   }
 }

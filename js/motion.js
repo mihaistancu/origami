@@ -5,15 +5,13 @@
 // open two layers like a book to push a point inside, and so on. Nothing overlaps
 // and nothing is skipped. Flaps are simulated sheets (sheet.js). Collapses, petal
 // folds and reverse folds move along exact paths on which no panel bends or stretches.
-import { EPS, ap, sdist, cen, inside, polysOverlap } from './engine.js';
+import { EPS, ap, sdist, cen, inside, polysOverlap, qrot, qslerp } from './engine.js';
 import { Sheet, jerk, bulge } from './sheet.js';
 
 const PI = Math.PI, smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], dot = (a, b) => a[0] * b[0] + a[1] * b[1], crs = (a, b) => a[0] * b[1] - a[1] * b[0], unit = a => { const l = Math.hypot(a[0], a[1]); return [a[0] / l, a[1] / l]; };
 const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit3 = a => { const l = Math.hypot(...a); return a.map(x => x / l); };
-// up and down again at the ends of an act, flat in between
-const hump = (u, T, r = 0.6) => smooth(u * T / r) * smooth((1 - u) * T / r);
 
 // The lines along which the drawing cuts the paper into small triangles: across the fold (n, fine beside it) and along it (e), in the
 // flat state k. Layers that bend together share them. Panels without such a grid stay stiff.
@@ -29,7 +27,7 @@ export function buildActs(M, i) {
   if (s.kind === 'flat') flats(s);
   else if (s.kind === 'pre') for (const r of s.inner) { add(flap(M, r.move, r.k0, r.k1)); add(flap(M, r.move, r.k1, r.k1 + 1, true)); }
   else if (s.kind === 'unfold') for (let j = s.to; j >= s.from; j--) flats(M.steps[j], true);
-  else if (s.kind === 'keys') s.parts.forEach((r, j) => add(book(M, r, s.k0 + j, s.k0 + j + 1)));
+  else if (s.kind === 'keys') s.parts.forEach((r, j) => add(held(M, book(M, r, s.k0 + j, s.k0 + j + 1))));
   else if (s.kind === 'rigid') add({ petal, squash, frog, rabbit, collapse, gather, crimp, cut }[s.motion.type](M, s));
   else if (s.kind === 'q') {
     const turn = s.p0 !== s.p1; let e = 0;
@@ -37,7 +35,7 @@ export function buildActs(M, i) {
     // a stack bent round (l.bend) gets its lines closer together, all along its curve
     const gs = s.l1.map(l => ({ k: s.k0, o: l.o, n: [-l.d[1], l.d[0]], e: [l.d[0], l.d[1]], fine: l.bend ? .004 : .006, wide: l.bend ? Math.min(.05, l.bend / 8) : .05, along: .12 })), grid = fi => { const u = s.flap && s.flap.get(M.faces[fi]); return u ? gs[u.j] : null; }; grid.key = 'q' + i;
     const fresh = new Set((s.pinch || []).filter(g => g.fresh).map(g => g.id));   // thick stacks that begin to bend here
-    add({ grid, pinch: fresh.size ? g => fresh.has(g.hinge) : null, T: s.solve ? 6.5 : turn ? 2.8 : 3.4 + 0.25 * s.l1.filter((l, j) => !s.l0[j] || s.l0[j].ang !== l.ang).length, solve: s.solve, ease: jerk, lift: turn ? 0.12 : s.solve ? 0 : 0.1, begin: u => { e = jerk(u); }, point: (fi, f, x, y, o) => put(o, M._q(s, e, f, [x, y], 0), M._q(s, e, f, [x, y])) });
+    add({ grid, pinch: fresh.size ? g => fresh.has(g.hinge) : null, T: s.solve ? 6.5 : turn ? 2.8 : 3.4 + 0.25 * s.l1.filter((l, j) => !s.l0[j] || s.l0[j].ang !== l.ang).length, solve: s.solve, ease: jerk, turn: turn ? { way: jerk, carry: (c, w) => { const [a, b, d, r] = s.p0; return qrot(qslerp(s.p0, s.p1, w), qrot([-a, -b, -d, r], c)); } } : null, begin: u => { e = jerk(u); }, point: (fi, f, x, y, o) => put(o, M._q(s, e, f, [x, y], 0), M._q(s, e, f, [x, y])) });
   } else add(still(1.4));
   out.forEach(a => { a.from ||= [i - 1]; a.into ||= [i]; });   // resting states before and after, where nothing else is said
   out.T = out.reduce((t, a) => t + a.T, 0);
@@ -129,7 +127,7 @@ function flap(M, m, k, k1, opening = false) {
     depth: (f, x, y) => dot(sub(ap(f.M[flat], [x, y]), o0), n),   // distance from the crease
     // is this point on the crease, and still round?
     round: opening || hinge ? null : (f, x, y) => { const w = sub(ap(f.M[flat], [x, y]), o0); return Math.abs(dot(w, n)) < 1e-3 && (t <= carry || sheet.set(dot(w, e), t, ride) < 0.5); },
-    grid: gridOf(flat, o0, n, e, j => moving[j] || lifts.has(j), .004, .03, Math.min(.06, .0375 * (sheet.ends[1] - sheet.ends[0])), sheet.ends), from: [null, k], into: [null, k1], T, sheet, ride, hold, moving, lifts, flat, lift: sg < 0 ? Math.min(D, 1.6) * 0.86 + 0.06 : 0, ramp: 0.75,
+    grid: gridOf(flat, o0, n, e, j => moving[j] || lifts.has(j), .004, .03, Math.min(.06, .0375 * (sheet.ends[1] - sheet.ends[0])), sheet.ends), from: [null, k], into: [null, k1], T, sheet, ride, hold, moving, lifts, flat,
     begin(u) { finish(this); t = clamp(u * T - pad, 0, carry + hold + ride); if (t > carry) t = Math.max(carry, t - hold); v = smooth(t / carry); },
     point(fi, f, x, y, o) { this.place(fi, f, x, y, o); o[6] = level(dot(sub(ap(f.M[flat], [x, y]), o0), e)) * EPS * sg; },
     place(fi, f, x, y, o) {
@@ -162,20 +160,24 @@ function flip(M, m, k, k1) {
   const v = Math.abs(m.d[1]) > 0.5, a = v ? 0 : 1, b = 1 - a, polys = M.faces.map(f => f.poly.map(p => { const q = ap(f.M[k], p); return [q[a], q[b]]; }));
   let lo = 1e9, hi = -1e9; for (const p of polys.flat()) { lo = Math.min(lo, p[0]); hi = Math.max(hi, p[0]); }
   const c = (lo + hi) / 2; for (const P of polys) for (const p of P) p[0] -= c;
-  const carry = 3 + 0.4 * (hi - lo), sheet = new Sheet(polys, { mode: 'flip', carry }), g = [0, 0, 0, 0, 0, 0], pad = 0.15, T = carry + 2 * pad; let t = 0, w = 0, p = 0;
+  const carry = 3 + 0.4 * (hi - lo), sheet = new Sheet(polys, { mode: 'flip', carry }), g = [0, 0, 0, 0, 0, 0], pad = 0.15, T = carry + 2 * pad; let t = 0, w = 0, p = 0, up = 0; const when = u => clamp(u * T - pad, 0, carry);
+  // the hands of the simulated sheet lift it clear of a table; there is none here, so it turns on the spot, about its own middle
   return {
-    grid: gridOf(k, v ? [c, 0] : [0, c], v ? [1, 0] : [0, 1], v ? [0, 1] : [1, 0], () => true, .035, .035, .12), from: [null, k], into: [null, k1], T, sheet, begin(u) { finish(this); t = clamp(u * T - pad, 0, carry); w = jerk(t / carry); p = sheet.settle(t); },
+    turn: { way: u => jerk(when(u) / carry), carry: (q, w) => { const o = [0, 0, q[2] * Math.cos(PI * w)], d = q[a] - c; o[a] = d * Math.cos(PI * w) + c * (1 - 2 * w); o[b] = q[b]; o[2] += d * Math.sin(PI * w); return o; } },
+    raised: u => sheet.raise(when(u)),
+    grid: gridOf(k, v ? [c, 0] : [0, c], v ? [1, 0] : [0, 1], v ? [0, 1] : [1, 0], () => true, .035, .035, .12), from: [null, k], into: [null, k1], T, sheet, begin(u) { finish(this); t = when(u); w = jerk(t / carry); p = sheet.settle(t); up = sheet.raise(t); },
     point(fi, f, x, y, o) {
       const q = ap(f.M[k], [x, y]), d = q[a] - c; sheet.at(d, q[b], t, g);
       const h = lerp(f.z[k], -f.z[k1], w) * EPS, N = [lerp(g[3], 0, p), lerp(g[4], 0, p), lerp(g[5], -1, p)], l = Math.hypot(...N) || 1;
-      o[a] = lerp(g[0], -d, p) + c * (1 - 2 * w); o[b] = lerp(g[1], q[b], p); o[2] = lerp(g[2], 0, p);
+      o[a] = lerp(g[0], -d, p) + c * (1 - 2 * w); o[b] = lerp(g[1], q[b], p); o[2] = lerp(g[2] - up, 0, p);
       o[a + 3] = N[0] / l * h; o[b + 3] = N[1] / l * h; o[5] = N[2] / l * h;
     },
   };
 }
 function spin(M, m, k, k1) {
   let c = 1, s = 0, v = 0; return {
-    from: [null, k], into: [null, k1], T: 2.4, lift: 0.04, begin(u) { v = jerk(u); c = Math.cos(m.ang * v); s = Math.sin(m.ang * v); },
+    turn: { way: jerk, carry: (q, w) => { const c = Math.cos(m.ang * w), s = Math.sin(m.ang * w); return [q[0] * c - q[1] * s, q[0] * s + q[1] * c, q[2]]; } },
+    from: [null, k], into: [null, k1], T: 2.4, begin(u) { v = jerk(u); c = Math.cos(m.ang * v); s = Math.sin(m.ang * v); },
     point(fi, f, x, y, o) { const q = ap(f.M[k], [x, y]); o[0] = q[0] * c - q[1] * s; o[1] = q[0] * s + q[1] * c; o[2] = o[3] = o[4] = 0; o[5] = lerp(f.z[k], f.z[k1], v) * EPS; },
   };
 }
@@ -198,7 +200,7 @@ function collapse(M, s) {
   const det = m => m[0] * m[3] - m[1] * m[2], side = M.faces.map(f => Math.sign(det(f.M[k0]) * det(f.M[k1])));   // which way up each panel ends
   let F = [], v = 0; const R = Math.SQRT1_2;
   return {
-    from: [null, k0], into: [null, k1], T, lift: 0.25, ramp: 1.1, begin(u) {
+    from: [null, k0], into: [null, k1], T, begin(u) {
       v = smooth((u - 0.65) / 0.35); const b = PI / 4 * jerk(u / 0.8), cb = Math.cos(b), sb = Math.sin(b), lim = Math.acos(Math.min(1, R / cb)), A = lerp(PI / 4, lim, smooth((u - 0.45) / 0.55));
       const ray = (c) => { const r = Math.hypot(cb * c, sb); return Math.atan2(sb, cb * c) + Math.acos(Math.min(1, R / r)); }, ax = ray(Math.cos(A)), ay = ray(Math.sin(A)), ti = PI / 2 * jerk((u - 0.35) / 0.65);
       const tilt = p => [p[0], p[1] * Math.cos(ti) + p[2] * Math.sin(ti), -p[1] * Math.sin(ti) + p[2] * Math.cos(ti)];
@@ -217,7 +219,7 @@ function gather(M, s) {
   const e = [Math.cos(d * rd), Math.sin(d * rd)], q = [-e[1], e[0]], flat = (w, g) => [0, 1].map(i => e[i] * Math.cos(w) + q[i] * Math.sin(w) * g), up = ([x, y, z]) => [e[0] * x + q[0] * y, e[1] * x + q[1] * y, z];
   const kind = M.faces.map(f => { for (let j = 0; j < last; j++) for (const g of [1, -1]) if (f.tags.has(`${id}g${j * g}`)) return j ? j * g : 'end'; return 0; }), turn = M.faces.map(f => Math.sign(det(f.M[k0]) * det(f.M[k1]))); let F = {}, v = 0;
   return {
-    from: [null, k0], into: [null, k1], T, lift: 0.04, begin(u) {
+    from: [null, k0], into: [null, k1], T, begin(u) {
       v = smooth((u - .35) / .65); const ph = Math.min(PI - 1e-5, PI * jerk(u)), c = Math.cos(al), s = Math.sin(al); F = { end: frame(e, q, up([Math.cos(ph), 0, Math.sin(ph)]), up([0, 1, 0])) };
       for (const g of [1, -1]) {
         const A = [c * Math.cos(ph), s * g, c * Math.sin(ph)], C = [-c, s * g, 0], N = unit3(cross(A, C).map(x => x * g)), w = Math.acos(clamp(dot3(A, C), -1, 1)), B = unit3(cross(N, A).map(x => x * g)), ray = [];
@@ -243,7 +245,7 @@ function cut(M, s) {
   const P = Array.from({ length: n }, (_, q) => { const own = F.filter((_, j) => piece[j] === q), c = cen(own.map(f => cen(f.poly))), o = sub(c, keep), side = dot(o, [-d[1], d[0]]) > 0 ? 1 : -1, at = own.flatMap(f => f.poly).map(p => dot(p, d)), lo = Math.min(...at), hi = Math.max(...at); return { lo, hi, out: [-d[1] * side, d[0] * side], T: 1 + (hi - lo) / 1.5 }; });
   let t = 0; for (const p of P) { p.t = t; t += p.T; } const T = t + away + .3; let g = 0;
   return {
-    T, grid: gridOf(k, [0, 0], d, [-d[1], d[0]], j => piece[j] >= 0, .09, .09, .5), lift: 0, cuts: true, begin(u) { const at = u * T; for (const p of P) p.front = lerp(p.lo, p.hi, smooth((at - p.t) / p.T)); g = clamp((at - t) / away, 0, 1); this.fade = smooth((g - .45) / .5); },
+    T, grid: gridOf(k, [0, 0], d, [-d[1], d[0]], j => piece[j] >= 0, .09, .09, .5), cuts: true, begin(u) { const at = u * T; for (const p of P) p.front = lerp(p.lo, p.hi, smooth((at - p.t) / p.T)); g = clamp((at - t) / away, 0, 1); this.fade = smooth((g - .45) / .5); },
     point(fi, f, x, y, o) { const q = ap(f.M[k], [x, y]), p = P[piece[fi]]; o[0] = q[0]; o[1] = q[1]; o[2] = o[3] = o[4] = 0; o[5] = f.z[k] * EPS; if (!p) return;
       const a = Math.max(0, p.front - dot(q, d)), c = K * (1 - smooth(g)), w = c > 1e-4 ? a - Math.sin(c * a) / c : 0, go = 1.5 * L * g * g; o[0] += d[0] * w + p.out[0] * go; o[1] += d[1] * w + p.out[1] * go; o[2] = (c > 1e-4 ? (1 - Math.cos(c * a)) / c : 0) + .12 * smooth(g * 2); },
   };
@@ -269,7 +271,7 @@ function crimp(M, s) {
   for (const [j, e] of all.entries()) e.gs = [false, true].map(l => [0, 1].map(hi => { const z = q => M.faces.map((f, i) => [f, i]).filter(([, i]) => part[i] && part[i][0] === j && part[i][1] === 'W' && +top[i] === hi).map(([f, i]) => zl(f, i, q, l)), up = !hi === !out, a = z(0), b = z(1), after = z => up ? Math.min(...z) - .5 : Math.max(...z) + .5, before = z => up ? Math.max(...z) + .5 : Math.min(...z) - .5; return e.live ? [[before(a), after(b)], [after(a), before(b)]] : [[after(a), after(b)], [before(a), before(b)]]; }));
   const E = all[0]; let S = null, F = [], v = 0; const put = (q, x, p, y, z) => [q.e[0] * x + p[0] * y, q.e[1] * x + p[1] * y, z];
   return {
-    from: [null, k0], into: [null, k1], T, lift: 0.04, low, begin(u) {
+    from: [null, k0], into: [null, k1], T, low, begin(u) {
       v = smooth((u - .4) / .6); const w = jerk(u); let be = 0; 
       if (!out) for (const e of ends) { const h = e.th / 2 * rd, d = 2 * h * w; be = Math.max(be, Math.acos(clamp((1 - Math.tan(h) * Math.sin(d)) / Math.cos(d), -1, 1))); }
       const cb = Math.cos(be), sb = Math.sin(be), c2 = Math.cos(2 * be), s2 = Math.sin(2 * be); S = frame(E.e, E.p, put(E, 1, E.p, 0, 0), put(E, 0, E.p, c2, s2));
@@ -303,7 +305,7 @@ function petal(M, s) {
   const a = Math.atan2(V[1] - P[1], P[0] - V[0]), l0 = L[0], fl = Math.hypot(C[0] - V[0], C[1] - V[1]);
   let F = {}, v = 0;
   return {
-    from: [null, k0], into: [null, k1], T, lift: 0.04, begin(u) {
+    from: [null, k0], into: [null, k1], T, begin(u) {
       const w = jerk(u); v = smooth(w); const ph = PI * w, c2 = Math.cos(ph / 2), s2 = Math.sin(ph / 2), de = 2 * Math.atan(Math.tan(a) * c2);
       F = {}; const P3 = [P[0], V[1] + (P[1] - V[1]) * Math.cos(ph), -(P[1] - V[1]) * Math.sin(ph)];
       F.up = frame([1, 0], [0, 1], [1, 0, 0], [0, Math.cos(ph), -Math.sin(ph)]);
@@ -324,7 +326,7 @@ function squash(M, s) {
   const { k0, k1, motion: { a, u, w, flap, tip, up } } = s, T = 6.5, fi = Math.acos(dot(u, w)), side = crs(u, w) > 0 ? 1 : -1, q = [-u[1] * side, u[0] * side], mid = unit([u[0] + w[0], u[1] + w[1]]), det = m => m[0] * m[3] - m[1] * m[2];
   const kind = M.faces.map(f => !f.tags.has(flap) ? '' : f.tags.has(tip) ? (f.tags.has(up) ? 'ua' : 'la') : f.tags.has(up) ? 'ub' : 'lb'), turn = M.faces.map(f => Math.sign(det(f.M[k0]) * det(f.M[k1]))), g0 = ground(M, kind, k0), g1 = ground(M, kind, k1); let F = {}, v = 0;
   return {
-    from: [null, k0], into: [null, k1], T, lift: 0.04, begin(x) {
+    from: [null, k0], into: [null, k1], T, begin(x) {
       v = smooth((x - .3) / .7); const th = PI / 2 * jerk(clamp(x / .55, 0, 1)), de = fi * (1 - jerk(clamp((x - .4) / .6, 0, 1))), ct = Math.cos(th), st = Math.sin(th), e = [q[0] * ct, q[1] * ct, st], n = [-q[0] * st, -q[1] * st, ct];
       const on = g => [0, 1, 2].map(d => (u[d] || 0) * Math.cos(g) + e[d] * Math.sin(g)), m = on(de / 2), S = on(de), cw = Math.min(1, Math.cos(fi / 2) / Math.cos(de / 2)), sw = Math.sqrt(1 - cw * cw), U = m.map((c, d) => c * cw + n[d] * sw), L = m.map((c, d) => c * cw - n[d] * sw), h = [u[0], u[1], 0];
       F = { ub: frame(u, mid, h, U), lb: frame(u, mid, h, L), ua: frame(mid, w, U, S), la: frame(mid, w, L, S) };
@@ -338,7 +340,7 @@ function frog(M, s) {
   const { k0, k1, motion: { id, s: S, v, c, b } } = s, T = 7, L = [1, -1].map(g => ({ V: [v[0] * g, v[1]], C: [c[0] * g, c[1]] })), det = m => m[0] * m[3] - m[1] * m[2];
   const kind = M.faces.map(f => ['up', 'f0', 'f1', 'b0', 'b1'].find(n => f.tags.has(id + n)) || ''), turn = M.faces.map(f => Math.sign(det(f.M[k0]) * det(f.M[k1]))), g0 = ground(M, kind, k0), g1 = ground(M, kind, k1); let F = {}, t = 0;
   return {
-    from: [null, k0], into: [null, k1], T, lift: 0.04, begin(u) {
+    from: [null, k0], into: [null, k1], T, begin(u) {
       const w = jerk(u), ph = PI * w, co = Math.cos(ph), si = Math.sin(ph); t = smooth(w); F = { up: frame([1, 0], [0, 1], [1, 0, 0], [0, co, -si]) };
       L.forEach(({ V, C }, j) => {
         const s2 = unit(sub(S, V)), c2 = unit(sub(C, V)), b2 = unit(sub(b, V)), s3 = [s2[0], s2[1] * co, -s2[1] * si], b3 = [b2[0], b2[1], 0];
@@ -360,7 +362,7 @@ function rabbit(M, s) {
     const X = other(1), Y = other(2), k = X.find(x => x > 0 && Y.some(y => Math.abs(y - x) < 1e-6)); if (!k) throw Error('this rabbit ear cannot be folded flat'); return { v, ua, ub, uc, uf, k: Math.sqrt(k) }; });
   let F = {}, t = 0;
   return {
-    from: [null, k0], into: [null, k1], T, lift: 0.04, begin(u) {
+    from: [null, k0], into: [null, k1], T, begin(u) {
       const w = jerk(u), h = Math.tan(Math.min(w, 1 - 1e-9) * PI / 2); t = smooth(w); F = {};
       L.forEach(({ ua, ub, uc, uf, k }, j) => { const C = about(ua, uc, 2 * Math.atan(h / k)), D = about(ub, uf, 2 * Math.atan(h * k)); F['a' + j] = frame(ua, uc, [...ua, 0], C); F['b' + j] = frame(ub, uf, [...ub, 0], D); F['e' + j] = frame(uc, uf, C, D); });
     },
@@ -381,6 +383,25 @@ function spineOf(M, r) {
   let n1 = [-r1[1], r1[0]]; { let w = 0; for (const f of faces) if (tip(f)) w += dot(sub(cen(f.poly.map(p => ap(f.M[k], p))), V), n1); if (w < 0) n1 = [-n1[0], -n1[1]]; }
   let c = unit(d1); if (dot(c, n1) < 0) c = [-c[0], -c[1]];
   return r.spine = { V, r1, n1, al: Math.atan2(dot(c, n1), dot(c, r1)), a: r.a, b: r.b };
+}
+// To push a point inside, the piece is opened like a book. The folder keeps one half still on its place and swings the other one away: here
+// the half in front keeps still, and everything else moves around it, turned rigidly.
+function held(M, act) {
+  const { begin, point } = act, k0 = act.from[1], k1 = act.into[1], o = [0, 0, 0, 0, 0, 0, 0], area = P => { let A = 0; P.forEach((p, i) => { A += crs(p, P[(i + 1) % P.length]); }); return Math.abs(A) / 2; };
+  // where a panel is now: one of its corners and three directions
+  const three = M.faces.map(f => { let best = 0, T = null; for (let i = 2; i < f.poly.length; i++) { const T1 = [f.poly[0], f.poly[i - 1], f.poly[i]], A = area(T1); if (A > best) { best = A; T = T1; } } return T; });
+  const pose = i => { const [a, b, c] = three[i].map(p => { point.call(act, i, M.faces[i], p[0], p[1], o); return [o[0], o[1], o[2]]; }), u = unit3(b.map((x, d) => x - a[d])), n = unit3(cross(u, c.map((x, d) => x - a[d]))); return { a, r: [u, cross(n, u), n] }; };
+  const list = M.faces.map((_, i) => i).filter(i => three[i] && M.faces[i].M[k0].every((x, j) => Math.abs(x - M.faces[i].M[k1][j]) < 1e-5)); if (!list.length) return act;
+  // panels that move as one while the book is open; of the big groups, the one in front
+  begin.call(act, .5); const groups = new Map(); for (const i of list) { const n = pose(i).r[2], up = Math.sign(n[2] * (M.faces[i].M[k0][0] * M.faces[i].M[k0][3] - M.faces[i].M[k0][1] * M.faces[i].M[k0][2])) || 1, key = n.map(x => Math.round(x * up * 50)).join(), g = groups.get(key) || { A: 0, z: 0, big: i }, A = area(M.faces[i].poly); g.A += A; g.z += A * M.faces[i].z[k0]; if (A > area(M.faces[g.big].poly)) g.big = i; groups.set(key, g); }
+  const G = [...groups.values()], most = Math.max(...G.map(g => g.A)), h = G.filter(g => g.A > most * .6).sort((a, b) => b.z / b.A - a.z / a.A)[0].big;
+  begin.call(act, 0); const P0 = pose(h); begin.call(act, 1); const P1 = pose(h), R = [0, 0, 0, 0, 0, 0, 0, 0, 0]; let from = [0, 0, 0], to = [0, 0, 0];
+  act.begin = u => { begin.call(act, u); const p = pose(h); from = p.a; to = P0.a.map((x, d) => lerp(x, P1.a[d], u)); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) R[i * 3 + j] = P0.r[0][i] * p.r[0][j] + P0.r[1][i] * p.r[1][j] + P0.r[2][i] * p.r[2][j]; };
+  act.point = (fi, f, x, y, o) => {
+    point.call(act, fi, f, x, y, o); const a = o[0] - from[0], b = o[1] - from[1], c = o[2] - from[2], d = o[3], e = o[4], g = o[5];
+    for (let i = 0; i < 3; i++) { const r = R[i * 3], s = R[i * 3 + 1], t = R[i * 3 + 2]; o[i] = to[i] + r * a + s * b + t * c; o[i + 3] = r * d + s * e + t * g; }
+  };
+  return act;
 }
 // Reverse fold: open the two layers like a book until they lie flat, push the point through, and close them again with the point folded inside.
 // A point that has been bent before (a leg with a knee, a neck with a head) opens over its whole length, together with the body it hangs from:
@@ -434,7 +455,7 @@ function book(M, r, k, k1) {
   // how close a place is to the spine of the body and to every bend on the way there
   const close = (S, q) => { let w = 1; for (let j = S.length; j-- && w;) { w *= near(sdist(S[j].a, S[j].b, q)); q = over(S[j], q); } return w && w * near(dot(sub(q, V), n1)); };
   return {
-    grid: gridOf(k, V, n1, r1, j => !!role[j].t, .012, .035, .06), from: [null, k], into: [null, k1], T, lift: 0.1, ramp: 1, begin(u) {
+    grid: gridOf(k, V, n1, r1, j => !!role[j].t, .012, .035, .06), from: [null, k], into: [null, k1], T, begin(u) {
       const open = u < 0.4, w = open ? jerk(u / 0.4) : 1 - jerk((u - 0.4) / 0.6); be = PI / 2 * w; v = smooth((u - 0.3) / 0.5); F = new Map([[own, bent(own, open)]]); for (const L of mates) for (const p of L) if (!F.has(p.spine)) F.set(p.spine, bent(p.spine));
     },
     point(fi, f, x, y, o) {
@@ -448,4 +469,3 @@ function book(M, r, k, k1) {
     },
   };
 }
-export { hump };

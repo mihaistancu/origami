@@ -55,14 +55,14 @@ export class SimSheet {
   }
   // put the sheet in place of the drawing of today; seam: how far the thumb has come along the crease being made
   show(pos, paper) {
-    const x = this.at(pos), { src, top, of, m, pos: P, nor: Nn, vn, was, apex, pan, flat } = this, M = paper.model, t = pos - Math.floor(pos), seam = t > 0 && t < 1 && M.now ? M.now.act.seam : null;
+    const x = this.at(pos), { src, top, of, m, pos: P, nor: Nn, vn, was, apex, pan, flat } = this, M = paper.model, t = pos - Math.floor(pos), seam = t > 0 && t < 1 && M.now ? M.now.act.seam : null, up = seam === undefined && M.now.act.raised ? M.now.act.raised(M.now.u) : 0;   // turned on the spot, though its hands lifted it
     was.set(P); vn.fill(0);
     for (let i = 0; i < top.length; i += 3) {
       const a = src[top[i]] * 3, b = src[top[i + 1]] * 3, c = src[top[i + 2]] * 3, ux = x[b] - x[a], uy = x[b + 1] - x[a + 1], uz = x[b + 2] - x[a + 2], vx = x[c] - x[a], vy = x[c + 1] - x[a + 1], vz = x[c + 2] - x[a + 2];
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; for (let k = 0; k < 3; k++) { const r = top[i + k] * 3; vn[r] += nx; vn[r + 1] += ny; vn[r + 2] += nz; }
     }
     for (let r = 0; r < m; r++) { const l = Math.hypot(vn[r * 3], vn[r * 3 + 1], vn[r * 3 + 2]) || 1; vn[r * 3] /= l; vn[r * 3 + 1] /= l; vn[r * 3 + 2] /= l; }
-    for (let j = 0; j < src.length; j++) { const v = src[j] * 3, r = of[j] * 3; for (let d = 0; d < 3; d++) { P[j * 3 + d] = x[v + d]; Nn[j * 3 + d] = vn[r + d]; } apex[j * 4 + 3] = seam ? seam(M.faces[pan[j]], flat[j * 2], flat[j * 2 + 1]) : 1; }
+    for (let j = 0; j < src.length; j++) { const v = src[j] * 3, r = of[j] * 3; for (let d = 0; d < 3; d++) { P[j * 3 + d] = x[v + d]; Nn[j * 3 + d] = vn[r + d]; } P[j * 3 + 2] -= up; apex[j * 4 + 3] = seam ? seam(M.faces[pan[j]], flat[j * 2], flat[j * 2 + 1]) : 1; }
     if (this.shown !== paper) was.set(P); this.shown = paper;
     for (const a of ['position', 'normal', 'was', 'apex']) this.geo.attributes[a].needsUpdate = true;
     paper.wear(this);
