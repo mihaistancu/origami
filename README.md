@@ -1,11 +1,12 @@
 # Origami in 3D
 
-A web app that shows how 220 origami models are folded, one step at a time, in 3D.
+A web app that shows how 24 origami figures are folded, one step at a time, in 3D. They range from a penguin with 7 folds to eleven figures designed for this app that take 40 to 78. Every one is folded from one whole square, without cutting.
 
-- Rotate and zoom the paper at any moment, including halfway through a fold
+- Turn the piece and zoom at any moment, including halfway through a fold. The light stays with you, so every side you turn towards you is lit
 - Step forwards or backwards, play the whole sequence, or drag the slider to any point
 - The active crease is highlighted and every step has a written instruction
-- Search and filter the library, change the paper colour, and link straight to a step (`#crane/7`)
+- Switch to the bare mesh, or to the points of the sheet and the links between them, to see what is behind the picture
+- Search the library, change the paper colour, and link straight to a step (`#crane/7`)
 
 ## Run it
 
@@ -22,32 +23,64 @@ Then open http://localhost:4173. You need Node 18 or later. There is nothing to 
 | → / ← | Fold / unfold one step |
 | Space | Play or pause |
 | Home / End | Flat paper / finished model |
+| V | Next view: Paper, Mesh, Points |
+| S | Simulated sheet on or off (Crane only, a prototype) |
 
 ## What is in the library
 
 | Group | Models |
 | --- | --- |
-| Birds, animals, sea and garden, food, clothes, objects, classic bases | 99 |
-| Paper planes | 20 |
-| Boxes and cards | 17 |
-| Corrugations (Miura folds, chevrons, arcs) | 28 |
-| Figures, letters and numbers folded from one strip | 56 |
+| Inventions | Swan (44), Sea Monster (40), Hummingbird (51), Peacock (61), Wyvern (53), Flamingo (64), Ostrich (64), Stag Beetle (66), Scorpion (71), Octopus (78), Moon Rocket (70) |
+| Classics | Samurai Helmet (10), Classic Swan (12), Duck (10), Penguin (7), Sailboat (12), all easy; Whale (15), Seal (18), Frog (70), all intermediate |
+| Figures | Crane (27), Flapping Bird (27), Standing Crane (27), Dragon (43), Phoenix (43) |
 
-The planes, trays, corrugations and strip figures are generated from shared recipes with different proportions. The rest are written out fold by fold. Some are simplified versions of the traditional model; the crane, for example, leaves out the step that narrows the neck and tail.
+A model has to meet these rules to be included:
+
+1. At least 40 folds for the Inventions, more than 20 for the Figures and 6 for the Classics, not counting turning the paper over or the final gathering. The test enforces this.
+2. One whole square. Nothing is cut off, and no figure starts from a strip or another shape. The test enforces this.
+3. A figure: an animal, a creature or an object you can recognise. Patterns and tessellations are left out.
+4. A clear outline and a pose of its own.
+5. It can be folded in reality: no paper passes through paper, and no movement needs the paper to stretch by more than 13 % anywhere (the most in the library is 11 %). The test enforces this too.
+
+The third and fourth are judged by eye. There is no accepted measure of beauty in origami.
+
+The library holds traditional models, variations on them, and figurines designed for this app. Of the Classics, the Samurai Helmet is the traditional design; the others are this app's own versions of well-known subjects on traditional bases. Works by living designers are left out because their diagrams and crease patterns need the designer's permission.
+
+## How the inventions are built
+
+Each one starts from a base with as many points as the figure needs, and every point is then shaped into a part of the body.
+
+- Swan and Sea Monster grow out of a kite shape: neck, head and tail are points tucked inside out, and the wings or fins are folded like a fan.
+- Hummingbird, Peacock and Wyvern use the bird base: two narrow points for head and tail, two wide ones for wings, pleated in different ways.
+- The other six use the frog base, which gives four long narrow points and a thick body. The points become necks, beaks, jaws, legs, feet, claws or arms, depending on where each one is turned inside out and how often.
+
+The limbs of the frog-base figures show both sides of the paper in turn, so these are folded from paper dyed through: the inner side is a slightly lighter tone of the same colour.
+
+The Whale and the Seal use the fish base. It is made with two rabbit ears: a corner stands up and is laid down as a small loose flap. Four creases meet in one point there, so once one of them turns, the angles of the other three are given, and no panel has to bend.
 
 ## How it works
 
-`js/engine.js` treats the sheet as flat facets. A fold cuts the facets along a line, works out which layers have to move together, and rotates them rigidly. Reverse folds and box corners need real paper to bend for a moment, so those are solved numerically while keeping edge lengths fixed.
+The app plays each model like a video of someone folding it. Every hand movement happens on its own, in real time.
 
-Models are short scripts in `js/models/`:
+- `js/engine.js` keeps track of the folded states: which panels exist, where they lie and in which order they are stacked.
+- `js/motion.js` plays the part of the hands. It breaks every step into single movements. Collapses, petal folds, squash folds, rabbit ears and reverse folds follow exact hinge paths. When the second or third bend is made in a limb, everything on the same fold opens together like a book by the same angle, as in real paper, so that hardly anything has to stretch.
+- `js/sheet.js` simulates the flap being moved. The paper cannot stretch, resists bending, has weight and inertia, is slowed by the air and rests on the table. For a new fold the tip is carried to its place and laid down first, however many layers there are. The paper on both sides of the fold bulges up in a round bend, so no crease shows yet: where the tip lies decides where the crease will fall. Thick stacks stay straight beyond the bend, like a board. Then an invisible thumb runs along it from one end to the other and sets the crease behind it. The test checks this for every new crease. Layers change places in the stack where the paper turns over, so at the crease each one runs on smoothly into the paper lying still; the test checks that too. It also checks that the tip is in place before the thumb starts, that layers keep their order all over the curl, and that flaps standing out of a finished model stay joined at their creases. A crease through several layers is one line on the innermost layer, the one that gets it; the outer layers pass around it. The test checks that this line never splits.
+- `js/mesh.js` draws the paper as a solid body, not as a surface: a coloured face, a white face, cut edges and round folds, closed on all sides. One layer is 0.03 mm thick at a sheet size of 15 cm, about as thin as the finest origami papers, so panels lie flat and straight even where many layers meet. For every movement all layers are cut along the same lines, so that layers lying on each other bend in exactly the same way and cannot poke through each other. Around places where many creases meet, the panels are cut more finely.
+- `js/press.js` shapes pressed folds. A fold with many layers does not end in a square block: its two sides run in parallel, then curve together and meet in one sharp edge, the crease. Where several creases meet, all layers around that spot run together into one point, as they do in real paper. Two folds that lie back to back on one line each stay on their own side of it.
+- A whole stack bent up out of the flat, like the Scorpion's tail, does not kink at one line: it curves evenly over a short length (`bend` in a lift, 4.5 mm for the tail) and runs on straight, with every layer the same distance from the middle of the curve.
+- `js/studio.js` lights the paper like a photo on a plain white background, with no table and no shadow around the piece. The light is fixed to the viewer: a large soft window up to the left and an even white dome behind the viewer, split into 36 small lights, each with its own shadow so that folds grow a little darker inside. When you drag, the piece turns in this light, so whatever side you look at is lit. While nothing moves, 96 slightly different pictures are averaged into one. While the piece turns or the paper moves, the light already worked out travels along with every spot of the paper, corrected for the new angle to the light, so shading stays smooth in motion too.
+- `js/looks.js` draws the two other views, without light, shadow or texture: the triangles of the drawing, and evenly spread points of the sheet with their links, blue where the paper is flat and orange where it is bent.
+- `js/collide.js` finds paper that passes through paper: in the flat states (impossible layer orders), while the paper moves (how deep one panel reaches through another), and where whole panels turn (no layer may come out on the other side of a layer it lay on, however closely they lie).
 
-```js
-p.start('diamond')
- .fold('Fold the top corner down to the bottom corner.', [-1, 0], [1, 0], [0, .5])
- .sym('Fold the two corners down for ears.', [-.4, 0], [-.7, -.3], [-.97, -.01]);
-```
+## Prototype: a simulated sheet
 
-Each fold takes a line (two points) and a point on the side that moves, plus an optional number of layers.
+For the Crane there is a second way to show the paper: press **Simulated sheet** (or S). The square is a net of about 1,500 points 3 mm apart, cut along every crease. The same invisible hands as above lead it, but the sheet itself keeps to three rules: lines of the net cannot stretch, an unfolded panel resists bending, and no point or line may pass through a layer of paper.
+
+- `js/cloth.js` is the sheet. Each short time step the hands move every small triangle of the net rigidly to where the drawing has it. A solve over the whole sheet then finds the nearest placement that does not stretch. After that, bending and collisions are worked out point by point. Where the drawing has two layers clearly apart, it decides which side of a layer a piece of paper belongs on; elsewhere the side it was on a moment ago decides.
+- `tools/bake.mjs` runs the sheet offline (`node tools/bake.mjs crane`) at 60 steps a second and stores 15 frames a second in `sims/crane.bin` (about 4 MB). The log gives, for every step, the largest stretch, how far the sheet is from the hands and how many points ended up inside other paper.
+- `js/simsheet.js` plays those frames back in the browser and smooths between them.
+
+This is a test, not a replacement, and the normal view is now the better one. The stored frames were made from an earlier version of the drawing with thicker paper. The net is too coarse for the narrow tips, so white bits show at the head and tail, and where a corner is folded and unfolded again, and in the reverse folds of the neck and tail, paper still gets through paper in places.
 
 ## Check the models
 
@@ -55,7 +88,7 @@ Each fold takes a line (two points) and a point on the side that moves, plus an 
 npm test
 ```
 
-This folds every model and fails if the paper tears, stretches by more than 3% of half the sheet's width, or jumps between steps. It does not check for layers passing through each other partway through a fold.
+`npm test -- crane scorpion` checks just those models. Without names it folds every model and checks that every figure is folded from one whole square, that the paper never tears, jumps, rushes or passes through itself, and that each step ends exactly where the next one begins. It also checks on the drawn paper that all layers lie in the right order after every step and that the paper is closed on all sides.
 
 ## Licence
 

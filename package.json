@@ -1,12 +1,12 @@
 {
   "name": "origami",
   "version": "1.0.0",
-  "description": "A 3D origami folding viewer: rotate, scrub and step through hundreds of models",
+  "description": "A 3D origami folding viewer: rotate, scrub and step through intricate models",
   "type": "module",
   "private": true,
   "license": "MIT",
   "scripts": {
     "start": "node serve.js",
-    "test": "node test/check.js"
+    "test": "node test/all.js"
   }
 }
