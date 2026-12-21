@@ -6,6 +6,7 @@ import { PaperMesh, Pages, toTable } from './mesh.js';
 import { Studio, backdrop } from './studio.js';
 import { Looks } from './looks.js';
 import { View, zoom } from './view.js';
+import { Catalog, LEVELS } from './catalog.js';
 import { simulated, loadSheet, SimSheet } from './simsheet.js';
 
 const $ = s => document.querySelector(s);
@@ -165,8 +166,20 @@ function thumb(m) {
 const queue = []; let busy = false;
 function pump() { const i = queue.shift(); if (!i) { busy = false; return; } if (i.isConnected) { const img = new Image(); img.alt = ''; img.src = thumb(MODELS.find(m => m.id === i.parentElement.dataset.id)); i.replaceWith(img); } setTimeout(pump, 0); }
 const seen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { seen.unobserve(e.target); queue.push(e.target); } if (!busy && queue.length) { busy = true; pump(); } }, { root: $('#grid'), rootMargin: '300px' });
+// the library lists the figures of the app, or the videos of the catalog (catalog.js)
+const catalog = new Catalog(MODELS, id => { open(id); labels(); }), kept = { models: ['', '', ''], videos: ['', '', ''] }; let tab = 'models';
+const boxes = () => [$('#search'), $('#cat'), $('#level')];
+async function setTab(t) {
+  if (t === tab) return; if (t === 'videos') try { await catalog.load(); } catch (e) { console.error(e); $('#grid').prepend(Object.assign(document.createElement('p'), { className: 'none', textContent: 'The video list could not be loaded. Check the connection and try again.' })); return; }
+  kept[tab] = boxes().map(b => b.value); tab = t; document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.value === t)); const v = t === 'videos', total = catalog.data ? catalog.data.videos.length : 0;
+  $('#search').placeholder = $('#search').ariaLabel = v ? 'Search videos' : 'Search models'; $('#level').hidden = !v; $('#cat').ariaLabel = v ? 'Subject' : 'Category';
+  $('#cat').replaceChildren(...(v ? [new Option(`All ${total} videos`, ''), ...catalog.groups.map(([g, n]) => new Option(`${g} (${n})`, g))] : categories())); boxes().forEach((b, k) => { b.value = kept[t][k]; }); library();
+}
+document.querySelectorAll('#tabs button').forEach(b => { b.onclick = () => setTab(b.value); });
+$('#level').append(new Option('All levels', ''), ...LEVELS.map(l => new Option(l, l)));
 function library() {
-  const q = $('#search').value.trim().toLowerCase(), c = $('#cat').value, out = [];
+  if (tab === 'videos') { catalog.show($('#grid'), { text: $('#search').value, group: $('#cat').value, level: $('#level').value }); return; }
+  catalog.seen?.disconnect(); const q = $('#search').value.trim().toLowerCase(), c = $('#cat').value, out = [];
   for (const k of CATEGORIES) {
     const list = MODELS.filter(m => m.cat === k.name && (!c || c === k.name) && (!q || (m.name + ' ' + m.cat).toLowerCase().includes(q)));
     if (!list.length) continue;
@@ -178,8 +191,8 @@ function library() {
   if (!out.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'No models match. Try a shorter word or another category.'; out.push(p); }
   $('#grid').replaceChildren(...out); $('#grid').scrollTop = 0;
 }
-$('#cat').append(new Option(`All ${MODELS.length} models`, ''), ...CATEGORIES.map(k => new Option(`${k.name} (${MODELS.filter(m => m.cat === k.name).length})`, k.name)));
-$('#search').oninput = library; $('#cat').onchange = library;
+function categories() { return [new Option(`All ${MODELS.length} models`, ''), ...CATEGORIES.map(k => new Option(`${k.name} (${MODELS.filter(m => m.cat === k.name).length})`, k.name))]; }
+$('#cat').append(...categories()); $('#search').oninput = library; $('#cat').onchange = $('#level').onchange = library;
 
 resize();
 { const [id, s] = location.hash.slice(1).split('/'); open(id || 'phoenix', +s || 0); }

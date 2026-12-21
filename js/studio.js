@@ -101,7 +101,8 @@ void main() {
   if (cut) N = normalize(cross(dx, dy));
   bool dyed = vSide > 0.0 == uFlip > .5; vec3 paper = dyed && !cut ? uColor : uBack;
   // white paper hidden under other layers takes their colour where creases meet (see PaperMesh._hide)
-  if (!cut && !dyed) { float h = 0.0; for (int k = 0; k < uMost; k++) { vec4 c = texelFetch(uTable, ivec2(k * 3 + 1, face), 0); if (c.z < .5) break; if (c.w > 0.0) h = max(h, 1.0 - smoothstep(c.w * .8, c.w, distance(vSheet, texelFetch(uTable, ivec2(k * 3, face), 0).xy))); } paper = mix(paper, uColor, h); }
+  if (!cut && !dyed) { float h = 0.0; for (int k = 0; k < uMost; k++) { vec4 c = texelFetch(uTable, ivec2(k * 3 + 1, face), 0); if (c.z < .5) break; if (c.w > 0.0) h = max(h, 1.0 - smoothstep(c.w * .8, c.w, distance(vSheet, texelFetch(uTable, ivec2(k * 3, face), 0).xy)));
+      vec4 e = texelFetch(uTable, ivec2(k * 3, face), 0); float w = texelFetch(uTable, ivec2(k * 3 + 2, face), 0).w; if (w > 0.0) h = max(h, type > .5 && type < 1.5 ? (int(vTag.y + .5) == k ? 1.0 : 0.0) : 1.0 - smoothstep(w * .6, w, dot(vSheet - e.xy, e.zw))); } paper = mix(paper, uColor, h); }
   // the corners of the sheet end in sharp tips, which close over the white core of the paper
   if (cut) for (int k = 0; k < 4; k++) paper = mix(paper, uColor, uTip[k].z * (1.0 - smoothstep(.006, .012, distance(vSheet, uTip[k].xy))));
   // the surface: fibres, pulp, and the slope a crease leaves on both sides of it

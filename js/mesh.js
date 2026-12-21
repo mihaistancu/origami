@@ -7,7 +7,7 @@
 // For every movement of the hands the paper is cut into small triangles along lines that follow the fold being made, fine beside the
 // crease and wider further out. All layers are cut along the same lines, so they bend in the same places and never poke through each other.
 import * as THREE from 'three';
-import { EPS, ap, close, sdist } from './engine.js';
+import { EPS, ap, close, sdist, inside } from './engine.js';
 import { bow, REACH } from './press.js';
 import { paperMaterial } from './studio.js';
 
@@ -404,6 +404,28 @@ export class PaperMesh {
     }
     for (const o of was) D[o] = 0; for (const [o, R] of N) D[o] = R; this.hid = [...N.keys()]; if (was.length || N.size) this.table.needsUpdate = true;
   }
+  // Where two raw edges meet over a crease, a slit is left between them, thinner than a hair. The white paper in it lies in the dark, so along
+  // such a crease it takes the colour of the layers over it. Which creases these are in the flat state k: white on the outside, and coloured
+  // paper lying on it on both sides.
+  _slits(k) {
+    const M = this.model, all = this.slits ||= new Map(), flip = this.uni.uFlip.value > .5; if (all.has(k)) return all.get(k); const out = new Map(); all.set(k, out); if (M.def.tint) return out;   // crease -> pairs of a panel beside it and the one that covers it
+    const up = M.faces.map(f => f.M[k][0] * f.M[k][3] - f.M[k][1] * f.M[k][2] > 0), polys = M.faces.map((f, i) => { const P = f.poly.map(p => ap(f.M[k], p)); return up[i] ? P : P.reverse(); }), white = i => up[i] !== flip ? 1 : -1;
+    for (const e of M.edges) if (e.b) {
+      const a = e.a.face, b = e.b.face, z = M.faces[b].z[k] - M.faces[a].z[k]; if (up[a] !== up[b] && (white(a) * z > 0 || white(b) * z < 0)) continue;
+      const pairs = []; if ([e.a, e.b].every(h => { const i = h.face, F = M.faces[i], s = white(i), j = this._cell(i, h.c0 - F.start), [p, q] = [h.c0, h.c1].map(c => M.V[M.corners[c][1]]);
+        return [.2, .5, .8].every(t => { const P = ap(F.M[k], [0, 1].map(d => p[d] + (q[d] - p[d]) * t + this.data[j + 2 + d] * .012)); let near = null; M.faces.forEach((g, x) => { if (x !== i && (g.z[k] - F.z[k]) * s > .01 && (!near || (g.z[k] - near.z) * s < 0) && inside(polys[x], P)) near = { z: g.z[k], x }; }); if (near) pairs.push([i, near.x]); return near && white(near.x) === -s; }); })) out.set(e, pairs);
+    }
+    return out;
+  }
+  // those of the creases whose covers stay on them all through a movement: where a layer is lifted off, the white under it is seen in the light
+  _along(act, u, list, pairs) {
+    const F = this.model.faces, o = [0, 0, 0, 0, 0, 0, 0], ways = new Map(); if (!act.point || act.turn || act.from[1] === act.into[1]) return new Set(list);
+    if (act.moving) return new Set(list.filter(e => pairs(e).every(([i, x]) => !act.moving[i] === !act.moving[x])));
+    // which way each panel faces, a few times on the way
+    const way = i => { if (!ways.has(i)) { const f = F[i], at = p => { act.point(i, f, p[0], p[1], o); return [o[0], o[1], o[2]]; }, c = [f.poly[0][0], f.poly[0][1]], P = at(c), A = at([c[0] + .01, c[1]]), B = at([c[0], c[1] + .01]), a = A.map((q, d) => q - P[d]), b = B.map((q, d) => q - P[d]), n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(...n) || 1; ways.set(i, n.map(q => q / l)); } return ways.get(i); };
+    let left = list; for (const w of [.25, .5, .75]) { act.begin(w); ways.clear(); left = left.filter(e => pairs(e).every(([i, x]) => { const a = way(i), b = way(x); return Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) > .995; })); }
+    act.begin(u); return new Set(left);
+  }
   _cell(face, j) { return (face * this.most + j) * 12; }
   // tint: paper dyed through and through, whose other side is a lighter tone of the same colour
   set color(c) { this.uni.uColor.value.set(c); if (this.model.def.tint) this.uni.uBack.value.set(c).lerp(this.white, this.model.def.tint); }
@@ -444,6 +466,7 @@ export class PaperMesh {
       for (const e of M.edges) if (e.b) { const k = kind(e), c = k + 10 * (face.get(e) ?? 15), b = this._bent(e, k1); for (const q of [e.a, e.b]) { const o = this._cell(q.face, q.c0 - M.faces[q.face].start) + 4; D[o] = c; D[o + 1] = b; } if (k > 2) { this.lit.push(e); if (face.get(e)) this.seen.add(e); } }
     }
     const T = t > 0 ? M.seconds(i) : 1; { let at = t > 0 ? i : pos >= M.n ? M.n - 1 : i - 1; while (at > 0 && M.steps[at].kind === 'hold') at--; const q = part >= 0 && M.now ? (M.acts(i).indexOf(M.now.act) & 1 ? 1 : M.now.u) : t, w = Math.max(0, Math.min(1, (q - .45) / .4)); this.uni.uEnd.value = w * w * (3 - 2 * w); this.up = M.upward(at, t > 0 ? t : 1); }
+    { const k0 = act.from[1] ?? s.k0, k1 = act.into[1] ?? s.k1 ?? k0, key = k0 + '-' + k1; if (key !== this.dark) { this.dark = key; const X = this._slits(k0), Y = this._slits(k1), dark = this._along(act, u, [...X.keys()].filter(e => Y.has(e)), e => [...X.get(e), ...Y.get(e)]); for (const e of M.edges) if (e.b) for (const q of [e.a, e.b]) D[this._cell(q.face, q.c0 - M.faces[q.face].start) + 11] = dark.has(e) ? .008 : 0; this.table.needsUpdate = true; } }
     this.uni.uActive.value = guide ? Math.min(1, Math.min(t, 1 - t) * T * 1.6) : 0;
     // The middle of each fold as seen from the panels beside it, so that a crease is drawn as one line however many layers it runs through.
     this._hide(B, act, u); const A = this.mean; A.fill(0); B.round((p, a, b, c, d, e, f) => { const q = p.e.id_ * 7; A[q] += a; A[q + 1] += b; A[q + 2] += c; A[q + 3] += d; A[q + 4] += e; A[q + 5] += f; A[q + 6]++; }, this.seen);

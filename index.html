@@ -10,12 +10,17 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
 <body>
-<aside id="library" aria-label="Model library">
+<aside id="library" aria-label="Library">
   <header>
     <h1>Origami</h1>
     <button id="close" class="icon" aria-label="Close library">✕</button>
+    <div id="tabs" class="switch" role="group" aria-label="What to list">
+      <button value="models" aria-pressed="true">Models</button>
+      <button value="videos" aria-pressed="false">Videos</button>
+    </div>
     <input id="search" type="search" placeholder="Search models" aria-label="Search models">
     <select id="cat" aria-label="Category"></select>
+    <select id="level" aria-label="Level" hidden></select>
   </header>
   <div id="grid"></div>
 </aside>
@@ -27,7 +32,7 @@
   </div>
   <div id="tools">
     <div id="swatches" role="group" aria-label="Paper colour"></div>
-    <div id="look" role="group" aria-label="What to show">
+    <div id="look" class="switch" role="group" aria-label="What to show">
       <button value="paper" aria-pressed="true" title="Paper in a soft light (V for the next view)">Paper</button>
       <button value="net" aria-pressed="false" title="The net of triangles, without light or texture (V)">Mesh</button>
       <button value="points" aria-pressed="false" title="The points of the sheet and the links between them (V)">Points</button>

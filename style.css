@@ -8,7 +8,8 @@ button { cursor:pointer; }
 #library { background:var(--sheet); display:flex; flex-direction:column; min-height:0; height:100dvh; }
 #library header { padding:18px 16px 12px; display:grid; grid-template-columns:1fr auto; gap:10px; border-bottom:1px solid var(--line); }
 h1 { font-size:24px; font-weight:700; letter-spacing:-.02em; line-height:1.2; }
-#search,#cat { grid-column:1/-1; width:100%; height:40px; padding:0 12px; border:1px solid var(--edge); border-radius:8px; background:#fff; }
+#search,#cat,#level { grid-column:1/-1; width:100%; height:40px; padding:0 12px; border:1px solid var(--edge); border-radius:8px; background:#fff; }
+#tabs { grid-column:1/-1; background:#fff; } #tabs button { flex:1; }
 #grid { overflow-y:auto; padding:4px 12px 24px; flex:1; overscroll-behavior:contain; }
 #grid h3 { font-size:14px; font-weight:650; padding:18px 4px 4px; }
 #grid h3 + p { font-size:13px; color:var(--soft); padding:0 4px 8px; }
@@ -19,6 +20,15 @@ h1 { font-size:24px; font-weight:700; letter-spacing:-.02em; line-height:1.2; }
 .card[aria-current=true] { font-weight:650; }
 .card[aria-current=true] img,.card[aria-current=true] i { box-shadow:0 0 0 2px var(--ink); }
 .none { padding:24px 6px; color:var(--soft); }
+.note { font-size:13px; color:var(--soft); padding:12px 4px 0; }
+#grid h3 + .here { color:var(--ink); }
+.here button { border:0; background:none; padding:0; text-decoration:underline; text-underline-offset:3px; }
+.video { display:grid; grid-template-columns:112px minmax(0,1fr); gap:10px; padding:6px 4px; border-radius:10px; color:inherit; text-decoration:none; }
+.video:hover { background:#e6e8eb; }
+.video img { width:112px; height:63px; object-fit:cover; border-radius:6px; background:var(--line); }
+.video b { font-size:13.5px; font-weight:600; line-height:1.3; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
+.video small { display:block; font-size:12.5px; line-height:1.35; color:var(--soft); }
+.more { height:1px; }
 main { position:relative; min-width:0; height:100dvh; }
 #view { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab; }
 #view:active { cursor:grabbing; }
@@ -31,10 +41,10 @@ main { position:relative; min-width:0; height:100dvh; }
 .pill { border:0; background:var(--sheet); height:36px; padding:0 14px; border-radius:18px; white-space:nowrap; }
 .pill:hover { background:#e6e8eb; }
 .pill[aria-pressed=true] { background:#1f2328; color:#fff; }
-#look { display:flex; background:var(--sheet); border-radius:18px; }
-#look button { border:0; background:none; height:36px; padding:0 13px; border-radius:18px; }
-#look button:hover { background:#e6e8eb; }
-#look button[aria-pressed=true] { background:#1f2328; color:#fff; }
+.switch { display:flex; background:var(--sheet); border-radius:18px; }
+.switch button { border:0; background:none; height:36px; padding:0 13px; border-radius:18px; }
+.switch button:hover { background:#e6e8eb; }
+.switch button[aria-pressed=true] { background:#1f2328; color:#fff; }
 #legend { position:absolute; right:24px; top:66px; max-width:min(420px,calc(100% - 48px)); text-align:right; font-size:13px; color:var(--soft); pointer-events:none; }
 #swatches { display:flex; gap:2px; margin-right:6px; }
 #swatches button { width:28px; height:36px; border:0; background:none; padding:0; display:grid; place-items:center; }
@@ -62,6 +72,8 @@ main { position:relative; min-width:0; height:100dvh; }
 #play .q,#play.on .p { display:none; } #play.on .q { display:block; }
 #speed { position:absolute; right:0; font-size:14px; color:var(--soft); }
 #speed select { border:1px solid var(--edge); border-radius:8px; height:34px; background:#fff; padding:0 4px; color:var(--ink); }
+/* not enough room beside the title: the tools go below it */
+@media (max-width:1400px) { #tools { top:88px; left:24px; flex-wrap:wrap; } #legend { top:176px; right:auto; left:24px; text-align:left; } }
 @media (max-width:860px) {
   body { grid-template-columns:minmax(0,1fr); }
   #library { position:fixed; inset:0; z-index:5; visibility:hidden; transform:translateY(16px); opacity:0; transition:.2s; }

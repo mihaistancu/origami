@@ -7,6 +7,7 @@ A web app that shows how 24 origami figures are folded, one step at a time, in 3
 - The active crease is highlighted and every step has a written instruction
 - Switch to the bare mesh, or to the points of the sheet and the links between them, to see what is behind the picture
 - Search the library, change the paper colour, and link straight to a step (`#crane/7`)
+- Browse a catalog of 692 origami videos on YouTube by subject and level, with links to the figures you can fold here
 
 ## Run it
 
@@ -46,6 +47,16 @@ The third and fourth are judged by eye. There is no accepted measure of beauty i
 
 The library holds traditional models, variations on them, and figurines designed for this app. Of the Classics, the Samurai Helmet is the traditional design; the others are this app's own versions of well-known subjects on traditional bases. Works by living designers are left out because their diagrams and crease patterns need the designer's permission.
 
+## The video catalog
+
+Press **Videos** in the library. `catalog.json` lists 692 videos: 361 easy, 231 intermediate and 100 advanced, about 118 subjects. Each has its title, its channel, the designer if the title names one, a subject and a level. A click opens the video on YouTube.
+
+- It is broad, but it is not every origami video there is. The videos were found with web searches for one subject after another. Each one was online when it was added (December 2026).
+- 238 levels come from the video's title or description. The other 454 are estimates, made from the subject, the designer and the kind of model, and are marked "about".
+- Some videos use several sheets, or show a finished model without teaching it. These are marked.
+- Subjects that have a figure in this app lead to it. The figure is not always the design from the video: works by living designers are linked, not copied.
+- The preview pictures come from YouTube. They are loaded only when the list is open.
+
 ## How the inventions are built
 
 Each one starts from a base with as many points as the figure needs, and every point is then shaped into a part of the body.
@@ -71,6 +82,7 @@ The app plays each model like a video of someone folding it. Every hand movement
 - `js/studio.js` lights the paper like a photo on a plain white background, with no table and no shadow around the piece. The light is fixed to the viewer: a large soft window up to the left and an even white dome behind the viewer, split into 36 small lights, each with its own shadow so that folds grow a little darker inside. When you drag, the piece turns in this light, so whatever side you look at is lit. While nothing moves, 96 slightly different pictures are averaged into one. While the piece turns or the paper moves, the light already worked out travels along with every spot of the paper, corrected for the new angle to the light, so shading stays smooth in motion too.
 - `js/looks.js` draws the two other views, without light, shadow or texture: the triangles of the drawing, and evenly spread points of the sheet with their links, blue where the paper is flat and orange where it is bent.
 - `js/view.js` keeps the piece still. There is one viewpoint for all the folds between two turns of the whole piece, so while paper is folded only the fold moves. The viewpoint changes only while the piece is turned anyway, and it turns on the spot, about its own middle. When the last fold is done the viewer comes closer once.
+- `js/catalog.js` shows the video catalog. It loads `catalog.json` the first time the list is opened.
 - `js/collide.js` finds paper that passes through paper: in the flat states (impossible layer orders), while the paper moves (how deep one panel reaches through another), and where whole panels turn (no layer may come out on the other side of a layer it lay on, however closely they lie).
 
 ## Prototype: a simulated sheet
