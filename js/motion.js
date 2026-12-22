@@ -5,7 +5,7 @@
 // open two layers like a book to push a point inside, and so on. Nothing overlaps
 // and nothing is skipped. Flaps are simulated sheets (sheet.js). Collapses, petal
 // folds and reverse folds move along exact paths on which no panel bends or stretches.
-import { EPS, ap, inv, sdist, cen, inside, polysOverlap, qrot, qslerp } from './engine.js';
+import { EPS, high, ap, inv, sdist, cen, inside, polysOverlap, qrot, qslerp } from './engine.js';
 import { Sheet, jerk, bulge } from './sheet.js';
 
 const PI = Math.PI, smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
@@ -168,7 +168,7 @@ function flip(M, m, k, k1) {
     grid: gridOf(k, v ? [c, 0] : [0, c], v ? [1, 0] : [0, 1], v ? [0, 1] : [1, 0], () => true, .035, .035, .12), from: [null, k], into: [null, k1], T, sheet, begin(u) { finish(this); t = when(u); w = jerk(t / carry); p = sheet.settle(t); up = sheet.raise(t); },
     point(fi, f, x, y, o) {
       const q = ap(f.M[k], [x, y]), d = q[a] - c; sheet.at(d, q[b], t, g);
-      const h = lerp(f.z[k], -f.z[k1], w) * EPS, N = [lerp(g[3], 0, p), lerp(g[4], 0, p), lerp(g[5], -1, p)], l = Math.hypot(...N) || 1;
+      const h = lerp(high(f, k, q), -high(f, k1, ap(f.M[k1], [x, y])), w) * EPS, N = [lerp(g[3], 0, p), lerp(g[4], 0, p), lerp(g[5], -1, p)], l = Math.hypot(...N) || 1;
       o[a] = lerp(g[0], -d, p) + c * (1 - 2 * w); o[b] = lerp(g[1], q[b], p); o[2] = lerp(g[2] - up, 0, p);
       o[a + 3] = N[0] / l * h; o[b + 3] = N[1] / l * h; o[5] = N[2] / l * h;
     },
@@ -178,7 +178,7 @@ function spin(M, m, k, k1) {
   let c = 1, s = 0, v = 0; return {
     turn: { way: jerk, carry: (q, w) => { const c = Math.cos(m.ang * w), s = Math.sin(m.ang * w); return [q[0] * c - q[1] * s, q[0] * s + q[1] * c, q[2]]; } },
     from: [null, k], into: [null, k1], T: 2.4, begin(u) { v = jerk(u); c = Math.cos(m.ang * v); s = Math.sin(m.ang * v); },
-    point(fi, f, x, y, o) { const q = ap(f.M[k], [x, y]); o[0] = q[0] * c - q[1] * s; o[1] = q[0] * s + q[1] * c; o[2] = o[3] = o[4] = 0; o[5] = lerp(f.z[k], f.z[k1], v) * EPS; },
+    point(fi, f, x, y, o) { const q = ap(f.M[k], [x, y]); o[0] = q[0] * c - q[1] * s; o[1] = q[0] * s + q[1] * c; o[2] = o[3] = o[4] = 0; o[5] = lerp(high(f, k, q), high(f, k1, ap(f.M[k1], [x, y])), v) * EPS; },
   };
 }
 
@@ -261,18 +261,18 @@ function crimp(M, s) {
   // the drawing, which draws all layers together the same way, then only adds what is left. Only the drawn paper is lowered (M.drawn):
   // the bookkeeping of the stack, which the checks follow, keeps its own heights.
   const low = new Float32Array(M.faces.length * 2);
-  for (const hi of [0, 1]) for (const [q, k] of [[0, k0], [1, k1]]) {
+  for (const hi of [0, 1]) for (const [q, k] of [[0, k0], [1, k1]]) { if (M.faces[0].lean && M.faces[0].lean[k]) continue;   // leaning panels lie where they really are
     const mine = M.faces.map((f, i) => !!part[i] && +top[i] === hi), z = M.faces.filter((f, i) => mine[i]).map(f => f.z[k]); if (!z.length) continue;
     const s = Math.sign(z.reduce((a, b) => a + b, 0)) || 1, c = Math.max(0, Math.min(...z.map(x => x * s)) - .5); mine.forEach((m, i) => { if (m) low[i * 2 + q] = s * c; });
   }
-  const zl = (f, fi, q, l = M.drawn) => f.z[q ? k1 : k0] - (l ? low[fi * 2 + q] : 0);
+  const zl = (f, fi, q, l = M.drawn, at = cen(f.poly)) => { const k = q ? k1 : k0; return high(f, k, ap(f.M[k], at)) - (l ? low[fi * 2 + q] : 0); };
   // A wedge turns on one of its surfaces at the first crease, where it folds over onto the strip, and on its other one at the second,
   // where the bent end folds back over it. These surfaces keep their places in the stack.
   for (const [j, e] of all.entries()) e.gs = [false, true].map(l => [0, 1].map(hi => { const z = q => M.faces.map((f, i) => [f, i]).filter(([, i]) => part[i] && part[i][0] === j && part[i][1] === 'W' && +top[i] === hi).map(([f, i]) => zl(f, i, q, l)), up = !hi === !out, a = z(0), b = z(1), after = z => up ? Math.min(...z) - .5 : Math.max(...z) + .5, before = z => up ? Math.max(...z) + .5 : Math.min(...z) - .5; return e.live ? [[before(a), after(b)], [after(a), before(b)]] : [[after(a), after(b)], [before(a), before(b)]]; }));
   const E = all[0]; let S = null, F = [], v = 0; const put = (q, x, p, y, z) => [q.e[0] * x + p[0] * y, q.e[1] * x + p[1] * y, z];
   return {
-    from: [null, k0], into: [null, k1], T, low, begin(u) {
-      v = smooth((u - .4) / .6); const w = jerk(u); let be = 0; 
+    from: [null, k0], into: [null, k1], T, low, begin(u) {   // v: the layers reach their new height while the paper is still a little open
+      v = smooth((u - .2) / .6); const w = jerk(u); let be = 0; 
       if (!out) for (const e of ends) { const h = e.th / 2 * rd, d = 2 * h * w; be = Math.max(be, Math.acos(clamp((1 - Math.tan(h) * Math.sin(d)) / Math.cos(d), -1, 1))); }
       const cb = Math.cos(be), sb = Math.sin(be), c2 = Math.cos(2 * be), s2 = Math.sin(2 * be); S = frame(E.e, E.p, put(E, 1, E.p, 0, 0), put(E, 0, E.p, c2, s2));
       F = all.map(e => {
@@ -288,9 +288,9 @@ function crimp(M, s) {
         return G; });
     },
     point(fi, f, x, y, o) {
-      const p = ap(f.M[k0], [x, y]), w = part[fi], h = settleH(f, k0, k1, turn[fi], v);
-      if (!w) { if (top[fi] && !out) place(S, E.at, [E.at[0], E.at[1], 0], p, h, o); else { o[0] = p[0]; o[1] = p[1]; o[2] = o[3] = o[4] = 0; o[5] = h; } return; }
-      const e = all[w[0]], hi = top[fi] ? 1 : 0, G = F[w[0]], z0 = zl(f, fi, 0), z1 = zl(f, fi, 1); if (w[1] === 'T') { place(G['T' + hi], e.at, [e.at[0], e.at[1], 0], p, lerp(z0, turn[fi] < 0 ? -z1 : z1, v) * EPS, o); return; }
+      const p = ap(f.M[k0], [x, y]), w = part[fi], at = [x, y];
+      if (!w) { const h = lerp(high(f, k0, p), turn[fi] * high(f, k1, ap(f.M[k1], at)), v) * EPS; if (top[fi] && !out) place(S, E.at, [E.at[0], E.at[1], 0], p, h, o); else { o[0] = p[0]; o[1] = p[1]; o[2] = o[3] = o[4] = 0; o[5] = h; } return; }
+      const e = all[w[0]], hi = top[fi] ? 1 : 0, G = F[w[0]], z0 = zl(f, fi, 0, M.drawn, at), z1 = zl(f, fi, 1, M.drawn, at); if (w[1] === 'T') { place(G['T' + hi], e.at, [e.at[0], e.at[1], 0], p, lerp(z0, turn[fi] < 0 ? -z1 : z1, v) * EPS, o); return; }
       // between the two creases from the one to the other
       const q = sub(p, e.at), l = Math.hypot(...q), c = l < 1e-9 ? 0 : clamp(Math.acos(clamp(dot(q, e.live ? e.p : G.p0) / l, -1, 1)) / e.h, 0, 1), [A, B] = G['N' + hi], n = unit3(B.map((x, i) => lerp(x, A[i], c))), eg = e.gs[+!!M.drawn], [g0, g1] = [0, 1].map(i => lerp(eg[hi][1][i], eg[hi][0][i], c)), g = lerp(g0, g1, v);
       place(G['W' + hi], e.at, [e.at[0], e.at[1], 0], p, lerp(z0 - g0, turn[fi] * (z1 - g1), v) * EPS, o); for (let d = 0; d < 3; d++) o[d + 3] += n[d] * g * EPS;

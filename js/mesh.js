@@ -7,12 +7,12 @@
 // For every movement of the hands the paper is cut into small triangles along lines that follow the fold being made, fine beside the
 // crease and wider further out. All layers are cut along the same lines, so they bend in the same places and never poke through each other.
 import * as THREE from 'three';
-import { EPS, ap, close, sdist, inside } from './engine.js';
+import { EPS, take, ap, close, sdist, inside } from './engine.js';
 import { bow, REACH } from './press.js';
 import { paperMaterial } from './studio.js';
 
 const ARC = 5;                             // points along a rounded fold
-const THICK = 0.94 * EPS;                  // layers lie on each other with a hair of air between them
+const THICK = 0.94;                        // layers lie on each other with a hair of air between them
 const KNOT = .045;                         // how far a spot where creases meet can reach
 const SNAP = 2e-4;                         // points closer than this are one point
 
@@ -48,7 +48,9 @@ function mend(tris, rims) {
 // Cuts a panel into convex pieces along the lines of its grid, if it has one, and along the lines where pressed folds bend it; each of
 // those cuts only the pieces that reach into the part of the paper it is meant for. Then finish(marks) joins the pieces to one net.
 // marks: points on each of its edges, shared with the neighbour across that edge.
-function cut(poly, grid, lines) {
+// order: a number for every spot, by which of two equally good ways to halve a piece is chosen: the same one in all layers over that spot,
+// or one layer would bulge through the next between their corners.
+function cut(poly, grid, lines, order) {
   const n = poly.length, nodes = new Map(), xy = [], lat = [], tris = [], V = [], spots = new Map(), CELL = SNAP * 4; let mix, node;
   if (grid) {
     const { to, at, ds, ss } = grid; node = (i, j) => { const k = i * 4096 + j; if (!nodes.has(k)) { nodes.set(k, xy.length); xy.push(at(ds[i], ss[j])); } return nodes.get(k); };
@@ -105,13 +107,16 @@ function cut(poly, grid, lines) {
   return { along, finish: given => { marks = given; prepare(); const peaks = new Set([...cs, ...lines.filter(l => l[4]).map(l => id(l[4]))]), net = pieces.map(P => P.map(id)); pieces.forEach((P, w) => {
     const ids = [], first = [], last = []; P.forEach((p, j) => { const k = net[w][j]; if (ids[ids.length - 1] !== k) { ids.push(k); first.push(p); last.push(p); } else last[last.length - 1] = p; }); while (ids.length > 1 && ids[0] === ids[ids.length - 1]) { ids.pop(); first[0] = first.pop(); last.pop(); } if (ids.length < 2) return;   // points that fall together: where the run of them begins and ends
     // points marked on the edge by the neighbour that lie between two corners of this piece
-    const full = []; ids.forEach((u, k) => { full.push(u); const v = ids[(k + 1) % ids.length], A = where.get(u), B = where.get(v); if (A && B) for (const [a, x] of A) for (const [b, y] of B) if (a !== b || !lies(last[k], a) || !lies(first[(k + 1) % ids.length], a)) continue; else if (Math.abs(x - y) > 1) { for (let q = x + Math.sign(y - x); q !== y; q += Math.sign(y - x)) full.push(rims[a][q]); return; } else return; if (lines.length) for (const q of between(last[k], first[(k + 1) % ids.length], u, v)) if (full[full.length - 1] !== q) full.push(q); });
+    const full = [], from = []; ids.forEach((u, k) => { from.push(full.length); full.push(u); const v = ids[(k + 1) % ids.length], A = where.get(u), B = where.get(v); if (A && B) for (const [a, x] of A) for (const [b, y] of B) if (a !== b || !lies(last[k], a) || !lies(first[(k + 1) % ids.length], a)) continue; else if (Math.abs(x - y) > 1) { for (let q = x + Math.sign(y - x); q !== y; q += Math.sign(y - x)) full.push(rims[a][q]); return; } else return; if (lines.length) for (const q of between(last[k], first[(k + 1) % ids.length], u, v)) if (full[full.length - 1] !== q) full.push(q); });
     if (ids.length === 2) { const n = full.length, h = full.indexOf(ids[1]); if (h === n - h && full.slice(1, h).every((k, j) => k === full[n - 1 - j])) return; }   // a strip without width, with the same points on both sides
     // the paper runs to a peak where creases meet: there the triangles fan out from that point
     const m = full.length, at = k => [V[k][6], V[k][7]]; let best = -1, root = 0;
     const tip = full.findIndex(k => peaks.has(k)), T = tip < 0 || new Set(full).size < m ? null : fan(full.map((_, k) => full[(tip + k) % m]), at); if (T) { tris.push(...T); return; }
-    if (m < 7) for (let r = 0; r < m; r++) { let w = 1e9; for (let k = 1; k + 1 < m; k++) w = Math.min(w, cross(at(full[r]), at(full[(r + k) % m]), at(full[(r + k + 1) % m]))); if (w > best) { best = w; root = r; } }
-    if (best > 1e-9 || m === 3) for (let k = 1; k + 1 < m; k++) tris.push([full[root], full[(root + k) % m], full[(root + k + 1) % m]]);
+    // the corners alone decide how it is halved; points on the way between them then divide the triangles they lie on
+    const c = ids.length, sure = new Set(full).size === m, P2 = ids.map(at); if (c < 7 && sure) for (let r = 0; r < c; r++) { let w = 1e9; for (let k = 1; k + 1 < c; k++) w = Math.min(w, cross(P2[r], P2[(r + k) % c], P2[(r + k + 1) % c])); if (w > best * (best > 0 ? 1.03 : .97) || w > best * .97 && best > 0 && order(P2[r]) > order(P2[root])) { best = Math.max(best, w); root = r; } }
+    const way = k => full.slice(from[k] + 1, k + 1 < c ? from[k + 1] : m), split = (a, ab, b, bc, c, ca) => { if (ab.length) { split(a, [], ab[0], [], c, ca); split(ab[0], ab.slice(1), b, bc, c, []); } else if (bc.length || ca.length) split(b, bc, c, ca, a, []); else tris.push([a, b, c]); };
+    if (best > 1e-9) for (let k = 1; k + 1 < c; k++) { const a = root, b = (root + k) % c, d = (root + k + 1) % c; split(ids[a], k === 1 ? way(a) : [], ids[b], way(b), ids[d], k + 2 === c ? way(d) : []); }
+    else if (m === 3) tris.push(full);
     else { const c = put([full.reduce((s, k) => s + V[k][6], 0) / m, full.reduce((s, k) => s + V[k][7], 0) / m]); full.forEach((k, j) => tris.push([c, k, full[(j + 1) % m]])); }
   }); mend(tris, rims); const plain = []; for (const P of rough) { const q = P.map(id).filter((k, j, L) => k !== L[(j + 1) % L.length]); for (let k = 1; k + 1 < q.length; k++) plain.push(q[0], q[k], q[k + 1]); } return { xy, V, tris, lat, rims, plain }; } };
 }
@@ -142,7 +147,7 @@ class Body {
     { const seen = new Map(); grids.forEach((q, i) => { if (!q.g) return; if (!seen.has(q.g)) seen.set(q.g, [1e9, -1e9, 1e9, -1e9]); const b = seen.get(q.g); for (const v of model.faces[i].v) { const [d, s] = q.to(V[v]); b[0] = Math.min(b[0], d); b[1] = Math.max(b[1], d); b[2] = Math.min(b[2], s); b[3] = Math.max(b[3], s); } });
       for (const [g, b] of seen) { g.ds = lines(b[0], b[1], g.fine, g.wide); g.ss = rows(b[2] - 1e-6, b[3] + 1e-6, g.along, g.span); } grids.forEach(q => { if (q.g) { q.ds = q.g.ds; q.ss = q.g.ss; } }); }
     const bends = model.faces.map((_, i) => { const out = []; for (const L of presses.map(p => p.lines(i))) for (const l of L) { const o = out.find(o => Math.abs(o[0] * l[1] - o[1] * l[0]) < 1e-5 && Math.abs(o[2] * Math.sign(o[0] * l[0] + o[1] * l[1]) - l[2]) < SNAP); out.push(o ? [o[0], o[1], o[2], l[3], l[4]] : l); } return out; });
-    const parts = []; for (let i = 0; i < model.faces.length; i++) { parts.push(cut(model.faces[i].v.map(v => V[v]), grids[i].g ? grids[i] : null, bends[i])); yield; }
+    const parts = []; for (let i = 0; i < model.faces.length; i++) { const M = model.faces[i].M[presses[presses.length - 1].k]; parts.push(cut(model.faces[i].v.map(v => V[v]), grids[i].g ? grids[i] : null, bends[i], p => { const q = ap(M, p); return q[0] * .8011 + q[1] * .5985; })); yield; }
     // the points on an edge, the same for the panels on both sides
     for (const e of model.edges) { const p = V[model.corners[e.a.c0][1]], r = V[model.corners[e.a.c1][1]], l = Math.hypot(r[0] - p[0], r[1] - p[1]), side = s => parts[s.face].along[s.c0 - model.faces[s.face].start], out = side(e.a).slice(); if (e.b) for (const t of side(e.b)) out.push(1 - t); out.sort((a, b) => a - b); const t = [0]; for (const x of out) if ((x - t[t.length - 1]) * l > SNAP && x * l > SNAP * 2 && (1 - x) * l > SNAP * 2) t.push(x); t.push(1); cuts.set(e, t); }
     // the panels
@@ -206,13 +211,15 @@ class Body {
   }
   // Places every point of the body: the points of the grid first, then the panels between them, then the folds.
   bend(model, i, t, act, u) {
+    take(model);
     model.drawn = true;   // the movement places the paper where it is drawn, not only in the bookkeeping of the stack
     const L = model.eval(i, t, this.set, this.L, this.off), Q = this.Q, T = this.lat, P = this.P, N = this.N; Q.fill(0);
     for (let k = 0; k < T.length; k += 3) { const a = T[k] * 3, b = T[k + 1] * 3, c = T[k + 2] * 3, ux = L[b] - L[a], uy = L[b + 1] - L[a + 1], uz = L[b + 2] - L[a + 2], vx = L[c] - L[a], vy = L[c + 1] - L[a + 1], vz = L[c + 2] - L[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.sqrt(x * x + y * y + z * z) || 1, w = 1 / Math.sqrt(l); for (const p of [a, b, c]) { Q[p] += x * w; Q[p + 1] += y * w; Q[p + 2] += z * w; } }
     for (let k = 0; k < Q.length; k += 3) { const l = Math.sqrt(Q[k] * Q[k] + Q[k + 1] * Q[k + 1] + Q[k + 2] * Q[k + 2]) || 1; Q[k] /= l; Q[k + 1] /= l; Q[k + 2] /= l; }
-    { const { cast: C, dark: D, mixI: I, mixW: W } = this; for (let j = 0, o = 0; j < C.length; j++) { const q = C[j] * 3, a = I[q] * 3, b = I[q + 1] * 3, c = I[q + 2] * 3, u = W[q], v = W[q + 1], w = W[q + 2]; for (let d = 0; d < 3; d++) D[o++] = L[a + d] * u + L[b + d] * v + L[c + d] * w; } this.caster.attributes.position.needsUpdate = true; }
     this._shape(model, act, u); model.drawn = false;
     this._press(model, act, u);   // squeezes corners together and works out which way every point faces
+    // the lights see the paper where it is drawn: a thick stack is much thinner at its folds, and a shadow from where it is not would fall on it
+    { const { cast: C, dark: D, P } = this; for (let j = 0, o = 0; j < C.length; j++) { const q = C[j] * 3; D[o++] = P[q]; D[o++] = P[q + 1]; D[o++] = P[q + 2]; } this.caster.attributes.position.needsUpdate = true; }
     // where the paper runs on smoothly across a crease both sides face the same way; there is no edge where the thumb has not been
     // (without a hard limit between the two, or a spot where the paper is squeezed to almost nothing would flicker)
     if (t > 0) {
@@ -255,6 +262,7 @@ class Body {
     r.on = Int32Array.from(r.on); r.span = starts(r.on, k => vf[k][0], model.faces.length); this.known.set(act, r);
   }
   ready(model, act, all = true) {
+    take(model);
     if (this.work) { do if (this.work.next().done) { this.work = null; break; } while (all); if (this.work) return false; }
     if (!this.known.has(act)) { if (this.job !== act) { this.job = act; this.jobs = this._shifts(model, act); } do if (this.jobs.next().done) { this.job = null; break; } while (all); if (this.job) return false; }
     return true;
@@ -384,7 +392,7 @@ export class PaperMesh {
     this.table = new THREE.DataTexture(data, most * 3, H, THREE.RGBAFormat, THREE.FloatType); this.table.needsUpdate = true;
     model.faces.forEach((F, i) => F.v.forEach((v, j) => { const p = model.V[v], q = model.V[F.v[(j + 1) % F.v.length]], l = Math.hypot(q[0] - p[0], q[1] - p[1]); data.set([p[0], p[1], -(q[1] - p[1]) / l, (q[0] - p[0]) / l], this._cell(i, j)); data[this._cell(i, j) + 6] = 1; }));
     this.mean = new Float32Array(model.edges.length * 7);
-    const mat = paperMaterial(); this.uni = mat.uniforms; this.white = this.uni.uBack.value.clone(); this.color = color; if (model.def.back) this.uni.uBack.value.set(model.def.back); this.uni.uFlip.value = model.def.up === 'color' ? 1 : 0; this.uni.uThick.value = THICK; this.uni.uTable.value = this.table; this.uni.uMost.value = most;
+    const mat = paperMaterial(); this.uni = mat.uniforms; this.white = this.uni.uBack.value.clone(); this.color = color; if (model.def.back) this.uni.uBack.value.set(model.def.back); this.uni.uFlip.value = model.def.up === 'color' ? 1 : 0; this.uni.uThick.value = THICK * model.eps; this.uni.uTable.value = this.table; this.uni.uMost.value = most;
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.mesh.frustumCulled = false; this.mesh.paper = this;
     const back = paperMaterial(); back.uniforms = { ...mat.uniforms, uFace: { value: -1 } }; this.rear = new THREE.Mesh(new THREE.BufferGeometry(), back); this.rear.frustumCulled = false; this.mesh.add(this.rear);
     this.uni.uInk.value = Array.from({ length: 6 }, (_, k) => { const q = model.marks[k]; return q ? new THREE.Vector4(q.p[0], q.p[1], q.rx, q.side * q.ry) : new THREE.Vector4(); });
@@ -449,7 +457,7 @@ export class PaperMesh {
     return 0;
   }
   // which body the drawing shows: one of its own, or a simulated sheet
-  wear(B) { this.uni.uThick.value = B.thick || THICK; this.mesh.geometry = B.geo; this.rear.visible = !!B.behind; if (B.behind) this.rear.geometry = B.behind; this.caster = B.caster; this.worn = B; }
+  wear(B) { this.uni.uThick.value = B.thick || THICK * this.model.eps; this.mesh.geometry = B.geo; this.rear.visible = !!B.behind; if (B.behind) this.rear.geometry = B.behind; this.caster = B.caster; this.worn = B; }
   // pos runs 0..steps; whole numbers are the resting states between steps
   update(pos, guide = true) {
     const M = this.model, i = this.at = Math.min(M.n - 1, Math.floor(pos)), t = pos - i, s = M.steps[i], cut = t > 0 && s.motion && s.motion.type === 'cut'; let act, u = 0; this.time = [i, t];

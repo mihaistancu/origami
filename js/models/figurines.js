@@ -95,5 +95,5 @@ dyed('Octopus', '#b8433f', p => { frogBase(p); limbs(p, all4(k => [-.56, [out(k,
   { B: ['They become two arms.', 'Open each point a little and turn it aside, inside out.', 'Bend the arms down again.', 'Bend the tips up.'], F: ['They become the other two arms.', 'Turn them aside too.', 'Bend them down again.', 'Bend the tips up.'] }); p.pose(UP, 90, 0, 0); umbrella(p, 'Open the front half of the body like an umbrella.', 'Open this half too, so that the arms reach out in four directions.'); }, { view: [30, 24] });
 dyed('Moon Rocket', '#d9482b', p => { frogBase(p); limbs(p, all4(k => [-.62, [out(k, 222), .2], [out(k, 266)]]),
   { B: ['They become two landing legs.', 'Open each point a little and turn it aside, inside out.', 'Bend the ends straight down.'], F: ['They become the other two landing legs.', 'Turn them aside too.', 'Bend the ends straight down.'] }); p.pose(UP, 90, 0, 0); umbrella(p, 'Open the front half of the body like an umbrella.', 'Open this half too. Now it stands on four legs, ready for the moon.'); }, { view: [30, 18] });
-export { frogBase, limbs, pairs, tuck, boat, umbrella };
+export { frogBase, limbs, pairs, tuck, boat, flaps, umbrella };
 export default list;

@@ -7,7 +7,15 @@
 
 import { buildActs } from './motion.js';
 import { Press, pinch, thick } from './press.js';
-export const EPS = 0.0004;            // thickness of one layer (paper is ~2 units wide)
+import { lean } from './lean.js';
+const PAPER = 0.0004;                        // thickness of one layer (paper is ~2 units wide)
+// The thickness of the paper of the figure that is being worked on. Copy paper is right for most; one with very many layers is folded from
+// thinner paper, as people do: its `paper` says how thin. Every figure picks up its own paper before it does anything with it.
+export let EPS = PAPER;
+export const take = M => { EPS = M.eps; };
+// how many layers above the middle of the stack panel f lies at the spot q of the flat state k. Most panels lie level; those of a long chain
+// of small folds lean on each other like roof tiles (lean.js)
+export const high = (f, k, q) => { const L = f.lean && f.lean[k]; return L ? L[0] * q[0] + L[1] * q[1] + L[2] : f.z[k]; };
 const TOL = 1e-6;
 const DEG = Math.PI / 180;
 
@@ -392,17 +400,17 @@ export class Paper {
     const id = ++this.nid, k0 = this.k, map = new Map(), low = new Set(), bent = this.bent_ ||= new Map(), list = [];
     const side = f => f.tags.has(half) ? 1 : 0, first = [0, 1].map(h => this.order.findIndex(f => side(f) === h)), under = first[0] < first[1] ? 0 : 1;
     for (const [i, { key, at, a, s, th }] of ends.entries()) {
-      const r = w => [at, [at[0] + t2(a + s * w)[0], at[1] + t2(a + s * w)[1]]], f2 = r(90), f1 = r(90 + th / 2), along = t2(a), u = f => { const c = cen(f.poly.map(p => ap(this._M(f), p))); return [(c[0] - at[0]) * along[0] + (c[1] - at[1]) * along[1], c]; }, near = [at[0] + along[0], at[1] + along[1]], free = () => this.faces.filter(f => !bent.has(f));
+      const r = w => [at, [at[0] + t2(a + s * w)[0], at[1] + t2(a + s * w)[1]]], f2 = r(90), f1 = r(90 + th / 2), along = t2(a), u = f => { const c = cen(f.poly.map(p => ap(this._M(f), p))); return [(c[0] - at[0]) * along[0] + (c[1] - at[1]) * along[1], c]; }, near = [at[0] + along[0], at[1] + along[1]], before = out && this.crimps_ && this.crimps_[key], part = before && before.out ? `${before.id}T${before.i}` : null, own = f => !part || f.tags.has(part), free = () => this.faces.filter(f => !bent.has(f) && own(f));   // part: what the bend before this one has turned, the only paper that a further bend outwards can turn
       for (const f of free()) for (const g of this._split(f, ...f2)) if (g && u(g)[0] < 0) this._split(g, ...f1);
       const R1 = reflection(...f1), T = mul(R1, reflection(...f2));
-      for (const f of this.faces) { const done = bent.has(f), [x, c] = u(f); if (done ? !out && bent.get(f) === key : x > 0) map.set(f, [i, 'T', T]); else if (!done && sdist(...f1, c) * sdist(...f1, near) > 0) map.set(f, [i, 'W', R1]); }
+      for (const f of this.faces) { if (!own(f)) continue; const done = bent.has(f), [x, c] = u(f); if (done ? !out && bent.get(f) === key : x > 0) map.set(f, [i, 'T', T]); else if (!done && sdist(...f1, c) * sdist(...f1, near) > 0) map.set(f, [i, 'W', R1]); }
       list.push({ key, at: at.slice(), a, s, th, i });
     }
     for (const [f, [i, what]] of map) f.tags.add(`${id}${what}${i}`);
     for (const f of this.faces) if (side(f) === under) low.add(f);
     this._push(f => map.has(f) ? mul(map.get(f)[2], f.M[this.k]) : f.M[this.k]);
     const pick = (lo, what) => this.order.filter(f => low.has(f) === lo && (map.has(f) ? map.get(f)[1] : 'S') === what);
-    this.order = out ? [...pick(true, 'T'), ...pick(true, 'W').reverse(), ...pick(true, 'S'), ...pick(false, 'S'), ...pick(false, 'W').reverse(), ...pick(false, 'T')] : [...pick(true, 'S'), ...pick(true, 'W').reverse(), ...pick(true, 'T'), ...pick(false, 'T'), ...pick(false, 'W').reverse(), ...pick(false, 'S')];
+    this.order = out ? [...pick(true, 'T'), ...pick(true, 'W').reverse(), ...this.order.filter(f => !map.has(f)), ...pick(false, 'W').reverse(), ...pick(false, 'T')] : [...pick(true, 'S'), ...pick(true, 'W').reverse(), ...pick(true, 'T'), ...pick(false, 'T'), ...pick(false, 'W').reverse(), ...pick(false, 'S')];
     this._layers(this.k, { order: this.order, side: new Map(this.order.map(f => [f, low.has(f) ? -1 : 1])) });
     for (const f of this.faces) { const m = map.get(f); if (out ? !m || m[1] === 'W' : m) if (!bent.has(f)) bent.set(f, m ? ends[m[0]].key : '-'); }
     const last = this.crimps_ ||= {}, held = out ? [] : Object.entries(last).filter(([key, c]) => !c.out && !ends.some(e => e.key === key)).map(([, c]) => c); for (const e of list) last[e.key] = { ...e, id, out };   // bends at the other end give way a little while the strip opens
@@ -514,7 +522,7 @@ export class Story {
 
 class Model {
   constructor(p, def, cuts = []) {                // cuts: along these lines the sheet is no longer in one piece
-    Object.assign(this, { def, faces: p.faces, steps: p.steps, old: p.old });
+    Object.assign(this, { def, faces: p.faces, steps: p.steps, old: p.old, eps: PAPER * (def.paper || 1) }); take(this);
     // weld vertices and split edges where a neighbour has a corner
     const V = [], grid = new Map();
     const vid = q => {
@@ -578,7 +586,7 @@ class Model {
       }
       const mid = Math.max(...z) / 2; F.forEach((f, i) => { f.z[k] = z[i] - mid; });
     }
-    for (const s of this.steps) if (s.kind === 'q') this._hinges(s);
+    lean(this); for (const s of this.steps) if (s.kind === 'q') this._hinges(s);
   }
   // Flaps that stand out of the model. One flap can lie at different depths in the stack: deep on one side of the body, further out
   // on the other. Each part turns on its own outermost layer, where its crease is; away from the crease the parts come level, as they are one sheet.
@@ -652,6 +660,7 @@ class Model {
   }
   // The pressed shape of the stack in a resting state: [step after which it rests] or [null, flat state]
   press([i, k]) {
+    take(this);
     const P = this.presses ||= new Map(); while (i >= 0 && i !== null && this.steps[i].kind === 'hold') i--; const s = i === null || i < 0 ? null : this.steps[i], q = s && s.kind === 'q'; if (i !== null) k = s ? s.k1 : 0; const key = q ? 'q' + i : k;
     if (!P.has(key)) {
       const fit = u => smooth(Math.min(1, Math.abs(u.l.ang) / .4)), at = j => q && s.flap && s.flap.get(this.faces[j]);
@@ -661,18 +670,18 @@ class Model {
   }
   // position of a paper point with every flap in its place at the end of step i (i = -1: the start)
   _rest(i, f, p, z = 1) {
-    if (i < 0) return this._flat(f, p, 0, z * f.z[0]);
+    if (i < 0) return this._flat(f, p, 0, z);
     const s = this.steps[i];
     if (s.kind === 'hold') return this._rest(i - 1, f, p, z);
     if (s.kind === 'q') return this._q(s, 1, f, p, z);
-    return this._flat(f, p, s.k1, z * f.z[s.k1]);
+    return this._flat(f, p, s.k1, z);
   }
-  _flat(f, p, k, z) { const q = ap(f.M[k], p); return [q[0], q[1], z * EPS]; }
+  _flat(f, p, k, z, h = null) { const q = ap(f.M[k], p); return [q[0], q[1], z ? z * (h ?? high(f, k, q)) * EPS : 0]; }   // z: 0 leaves the thickness of the paper out
   // flaps standing out of the plane; on the way there they curl towards the hand that leads them
   _q(s, t, f, p, z = 1) {
-    const u = s.flap && s.flap.get(f), turned = u ? smooth(Math.min(1, Math.abs((s.l0[u.j] ? s.l0[u.j].ang : 0) * (1 - t) + u.l.ang * t) / .4)) : 0, zk = f.z[s.k0] + (f.z[s.k1] - f.z[s.k0]) * t;
+    const u = s.flap && s.flap.get(f), turned = u ? smooth(Math.min(1, Math.abs((s.l0[u.j] ? s.l0[u.j].ang : 0) * (1 - t) + u.l.ang * t) / .4)) : 0, z0 = f.lean ? high(f, s.k0, ap(f.M[s.k0], p)) : f.z[s.k0], zk = z0 + ((f.lean ? high(f, s.k1, ap(f.M[s.k1], p)) : f.z[s.k1]) - z0) * t;
     let h0 = u ? zk + (u.za + (u.zb - u.za) * t - zk) * turned : zk; if (z && !this.raw && s.pinch && s.pinch.length) h0 = this._drawn(s, t, f, p, u ? u.j : -1, h0);
-    let v = this._flat(f, p, s.k0, z * h0); const at = v;
+    let v = this._flat(f, p, s.k0, z, h0); const at = v;
     for (let j = s.l1.length - 1; j >= 0; j--) if (f.tags.has(s.l1[j].id)) {
       const l = s.l1[j], a0 = s.l0[j] ? s.l0[j].ang : 0, go = l.ang - a0;
       if (go && t > 0 && t < 1 && s.curl && !s.solve) {
@@ -693,6 +702,7 @@ class Model {
   // positions (and layer offsets) of a set of paper points at time t in [0,1] of step i
   // set: { n, f: facet index, x, y } ; the first points are always the facet corners
   eval(i, t, set, out, lay) {
+    take(this);
     const { f: F, x: X, y: Y, n } = set, faces = this.faces; let act = null, u = 0; this.raw = !!set.raw;   // raw: without the drawing together at lifted lines, which the drawing adds itself
     if (t > 0 && t < 1) { const A = this.acts(i); let w = t * A.T, j = 0; while (j < A.length - 1 && w > A[j].T) w -= A[j++].T; act = A[j]; u = Math.min(1, w / act.T); this.now = { act, u }; } else this.now = null;
     if (t >= 1 && this.steps[i].motion && this.steps[i].motion.type === 'cut') { act = this.acts(i)[0]; u = 1; }   // what was cut off has been taken away
@@ -717,18 +727,19 @@ class Model {
   // Where the layer above would be: how the points `list` of a set move for one layer more in the stack before (A) and after (B) the act.
   // Pressed folds use this to draw layers together the way the act itself stacks them.
   stack(act, set, list, at, A, B) {
-    const k0 = act.from[1], k1 = act.into[1], up = act.up ||= [k0, k1].map(k => this.faces.map(f => { const g = Object.create(f); g.z = f.z.slice(); g.z[k]++; return g; })), o = [0, 0, 0, 0, 0, 0, 0], { f: F, x: X, y: Y } = set;
+    take(this);
+    const k0 = act.from[1], k1 = act.into[1], up = act.up ||= [k0, k1].map(k => this.faces.map(f => { const g = Object.create(f); g.z = f.z.slice(); g.z[k]++; if (f.lean && f.lean[k]) { const [a, b, c] = f.lean[k]; g.lean = f.lean.slice(); g.lean[k] = [a, b, c + 1]; } return g; })), o = [0, 0, 0, 0, 0, 0, 0], { f: F, x: X, y: Y } = set;
     for (const k of list) [A, B].forEach((out, q) => { const j = F[k]; act.point(j, up[q][j], X[k], Y[k], o); for (let d = 0; d < 3; d++) out[k * 3 + d] = o[d] + o[d + 3] - at[k * 3 + d]; });
   }
   // which way the upper side of the flat model points during step i
   upward(i, t) { const s = this.steps[i]; return s && s.kind === 'q' ? qrot(s.p0 === s.p1 ? s.p0 : qslerp(s.p0, s.p1, t), [0, 0, 1]) : [0, 0, 1]; }
   // how many folds a person makes, not counting turning the paper or the final gathering
   get folds() { return this.steps.reduce((n, s) => n + (s.kind === 'flat' ? (s.whole ? 0 : s.moves.length) : s.kind === 'pre' ? s.inner.length : s.kind === 'keys' ? s.parts.length : s.kind === 'rigid' ? { squash: 2, petal: 3, frog: 3, gather: 2 * s.motion.n + 1, crimp: 2 * (s.motion.ends || []).length, cut: 0 }[s.motion.type] ?? 4 : s.kind === 'q' ? s.l1.length - s.l0.length : 0), 0); }
-  acts(i) { return this.steps[i].acts || (this.steps[i].acts = buildActs(this, i)); }
+  acts(i) { take(this); return this.steps[i].acts || (this.steps[i].acts = buildActs(this, i)); }
   seconds(i) { return this.acts(i).T; }
   // work on the physics of step i for a few milliseconds; true once it is ready to play
   prepare(i, ms = 4) {
-    const end = performance.now() + ms;
+    const end = performance.now() + ms; take(this);
     for (const a of this.acts(i)) while (a.sheet && !a.sheet.done) { a.gen = a.gen || a.sheet.run(); a.gen.next(); if (performance.now() > end) return false; }
     if (this.acts(i).some(a => a.solve) && !this.steps[i].keys) this._solve(i);
     return true;
@@ -750,6 +761,7 @@ class Model {
   }
   // Box corners flex a little while the walls go up: keep every length, stay close to the plain rotation.
   _solve(i) {
+    take(this);
     const s = this.steps[i], N = this.V.length, C = this.corners, K = 48;
     const weld = P => { const o = new Float64Array(N * 3), n = new Uint16Array(N); C.forEach(([, v], c) => { n[v]++; for (let d = 0; d < 3; d++) o[v * 3 + d] += P[c * 3 + d]; }); return o.map((x, k) => x / n[(k / 3) | 0]); };
     const at = t => { const P = new Float64Array(C.length * 3); C.forEach(([f, v], c) => P.set(this._q(s, t, this.faces[f], this.V[v]), c * 3)); return P; };

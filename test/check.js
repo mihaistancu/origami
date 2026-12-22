@@ -3,7 +3,7 @@
 // piece of paper passes through another.
 import { Worker, isMainThread, parentPort } from 'worker_threads';
 import { availableParallelism } from 'os';
-import { compile, ap, EPS } from '../js/engine.js';
+import { compile, ap, high, EPS } from '../js/engine.js';
 import { MODELS, CATEGORIES } from '../js/models/index.js';
 import { Crossings, Sides, stacking } from '../js/collide.js';
 // contact closer than a few sheets is below what can be seen
@@ -101,8 +101,8 @@ function inspect(M, err, from, to) {
     // flaps that stand out stay joined at their creases: nothing apart beyond what the layers between explain
     // (a stack that bends at a hinge opens on its outside: a layer h above the hinge by 2 h sin of half the angle)
     const hinged = (s, e) => (s.l1 || []).filter(l => M.faces[e.a.face].tags.has(l.id) !== M.faces[e.b.face].tags.has(l.id)), bend = e => hinged(M.steps[i], e).reduce((w, l) => w + 2 * Math.sin(Math.abs(l.ang) / 2) * Math.max(...[e.a.face, e.b.face].map(j => { const u = M.steps[i].flap && M.steps[i].flap.get(M.faces[j]); return Math.abs((u ? u.zb : M.faces[j].z[M.steps[i].k1]) - l.o[2] / EPS); })), 0);
-    if (M.steps[i].kind === 'q') { const k1 = M.steps[i].k1, P = M.sample(i, 1, new Float32Array(M.corners.length * 3)); let open = 0;
-      for (const e of M.edges) if (e.b) for (const c of [e.a.c0, e.a.c1]) for (const d of [e.b.c0, e.b.c1]) if (M.corners[c][1] === M.corners[d][1]) open = Math.max(open, Math.hypot(...[0, 1, 2].map(q => P[c * 3 + q] - P[d * 3 + q])) / EPS - Math.abs(M.faces[e.a.face].z[k1] - M.faces[e.b.face].z[k1]) - bend(e));
+    if (M.steps[i].kind === 'q') { const k1 = M.steps[i].k1, P = M.sample(i, 1, new Float32Array(M.corners.length * 3)); let open = 0; const at = (j, c) => high(M.faces[j], k1, ap(M.faces[j].M[k1], M.V[M.corners[c][1]]));   // tiles that lean on each other (lean.js) may lie further apart than their layers: they curve together at the crease
+      for (const e of M.edges) if (e.b) for (const c of [e.a.c0, e.a.c1]) for (const d of [e.b.c0, e.b.c1]) if (M.corners[c][1] === M.corners[d][1]) open = Math.max(open, Math.hypot(...[0, 1, 2].map(q => P[c * 3 + q] - P[d * 3 + q])) / EPS - Math.max(Math.abs(M.faces[e.a.face].z[k1] - M.faces[e.b.face].z[k1]), M.faces[0].lean && M.faces[0].lean[k1] ? Math.abs(at(e.a.face, c) - at(e.b.face, c)) : 0) - bend(e));
       if (open > SHUT) err(`step ${i + 1}: a crease stands open by ${open.toFixed(1)} layers`); }
     if (solved) { const k = M._solve(i).strain; worst = Math.max(worst, k); if (!(k < .03)) err(`step ${i + 1} flexes by ${k.toFixed(3)}`); }
     else if (!cut) for (const t of [0, .07, .13, .31, .5, .68, .81, .95, 1]) { const g = M.gap(i, t); if (!(g < 2e-3)) { err(`step ${i + 1} tears by ${g.toFixed(4)} at ${t}`); break; } }

@@ -1,0 +1,46 @@
+// Figures with a long point that is crimped again and again, until it bends in a curve or rolls up. Each from one uncut square.
+import { t, Q1, Q2, kite, bend } from './figures.js';
+const list = [], add = (name, color, build, o = {}) => list.push({ name, cat: 'Inventions', color, build, level: 'Advanced', up: 'color', tint: .08, view: [30, 14], ...o });
+const on = (at, a, d) => [at[0] + t(a)[0] * d, at[1] + t(a)[1] * d], UP = 'Stand it up.';
+
+// The figure lies on its side, folded in half: the folded edge runs along y = 0, the open edges are on top.
+const halfOf = p => p.steps.filter(s => s.kind === 'flat' && !s.whole).pop().moves[0].id;
+// n bends of th degrees for a point of length L, each k of the remaining length after the last one
+const spiral = (L, k, th, n) => Array.from({ length: n }, (_, i) => [L * k * (1 - k) ** i, th]);
+// Curls an end towards the open edges, from its tip to the middle. x0: where counting starts, dir: 1 right end, -1 left end, bends: [distance to the next bend, angle]
+const curl = (p, h, x0, dir, bends, [first, next, last]) => { let x = x0; const L = bends.map(([d, th]) => ({ key: dir > 0 ? 'right' : 'left', at: [x += dir * d, 0], a: dir > 0 ? 0 : 180, s: dir, th })).reverse();
+  L.forEach((e, i) => p.crimp(i ? i === L.length - 1 && last || `${next} (${i + 1} of ${L.length})` : first, h, [e])); };
+// Bends an end towards the open edges with the wedges on the outside, from the middle to its tip
+const arch = (p, h, x0, dir, bends, texts) => { let at = [x0, 0], a = dir > 0 ? 0 : 180; bends.forEach(([d, th], i) => { at = on(at, a, d); p.crimp(texts[Math.min(i, texts.length - 1)], h, [{ key: dir > 0 ? 'right' : 'left', at, a, s: dir, th }], true); a += dir * th; }); };
+
+const rad = Math.PI / 180, FIRST = 'Open the tip of the long end a little, push a small wedge in on both sides and press it flat again. The tip turns.', OUT = 'Bend the short end in the same way, but with the wedges outside: the neck.';
+// The square is folded to a kite twice and in half: a long thin point at the left, a blunt end at the right. nose: how much of its tip is folded in
+const taper = (p, nose = 0) => { kite(p); p.sym('Fold both long edges in to the centre once more.', [0, -1], [-.2, -1 + .2 / Math.tan(11.25 * rad)], [-.3, .3]);
+  if (nose) p.fold('Fold the top corner over.', [-1, 1 - nose], [1, 1 - nose], [0, .99]);
+  p.turn(); p.fold('Fold it in half along the centre line.', [0, 1], [0, -1], [.1, .5]); const h = halfOf(p); p.rot('Turn it on its side.', -90); return h; };
+
+add('Snail', '#b5742f', p => { const h = taper(p, .12);
+  curl(p, h, .45, -1, spiral(1.45, .14, 34, 18), [FIRST, 'The next wedge, a little further from the tip: the shell rolls up.', 'One last wedge: the shell is finished.']);
+  arch(p, h, .58, 1, [[0, 40]], ['Bend the short end up in the same way, but with the wedges outside: the neck and the head.']); p.pose(UP, 90, 0, 0); }, { tint: 0 });
+
+add('Seahorse', '#d98032', p => { const h = taper(p, .1);
+  curl(p, h, .15, -1, [[0, 8], [.1, 9], [.1, 10], [.1, 12], [.1, 14], [.1, 18], ...spiral(.65, .15, 38, 9)], [FIRST, 'The next wedge, a little further from the tip: the tail curls.', 'The last wedge: now the belly is curved too.']);
+  arch(p, h, .34, 1, [[0, 16], [.13, 24], [.13, 30], [.12, 30]], [OUT, 'The next bend: the back of the head.', 'And the head is lowered.']); p.pose(UP, 90, 0, 0); p.pose('Turn it upright.', 0, -78, 0); });
+
+const BOW = Array.from({ length: 16 }, (_, i) => [i ? .05 : 0, 9]);
+add('Saxophone', '#d9a63a', p => { const h = taper(p, .15);
+  { const at = [-.72, 0], to = 262, up = on(at, to, .17); p.fold('Fold the thin end over at a slant: the neck.', ...bend(at, 180, to), [-.9, .01]); p.fold('Fold its tip down once more: the mouthpiece.', ...bend(up, to, 300), on(up, to, .06)); }
+  arch(p, h, -.15, 1, BOW, ['Open the wide end a little, fold a narrow wedge on both sides, on the outside, and press it flat again. The wide end turns.', 'The next wedge right beside it: the bow bends on.']);
+  p.pose(UP, 90, 0, 0); p.pose('Turn it upright.', 0, 90, 0); }, { up: 'white' });
+
+const mid = p => p.start('diamond').pre('Fold in half from side to side, then unfold.', [[[0, -1], [0, 1], [-.5, 0]]]);
+// The square becomes a slender boat with two long points: a rabbit ear on both sides at once
+const canoe = p => { mid(p); p.pre('Fold both lower edges in to the centre and unfold them.', [[[0, -1], [-Q2, Q1], [-.9, 0]], [[0, -1], [Q2, Q1], [.9, 0]]]); p.pre('Fold both upper edges in to the centre and unfold them too.', [[[0, 1], [-Q2, -Q1], [-.9, 0]], [[0, 1], [Q2, -Q1], [.9, 0]]]);
+  p.rabbit('Bring all four edges to the centre at once. The side corners fold together and stand up; lay them down.', [-1, 1].map(g => ({ v: [Q1 * g, 0], a: [0, 1], b: [0, -1], c: [g, 0], f: [Math.SQRT1_2 * g, Math.SQRT1_2 - 1] })));
+  const w = Math.tan(11.25 * rad); p.sym('Fold both lower edges in to the centre once more.', [0, -1], [-w, 0], [-.3, -.1]); p.sym('Fold the upper edges in as well.', [0, 1], [-w, 0], [-.25, .1]);
+  p.turn(); p.fold('Fold it in half along the centre line.', [0, 1], [0, -1], [.1, .1]); const h = halfOf(p); p.rot('Turn it on its side.', -90); return h; };
+// Both ends bend at the same time, wedge after wedge, from the middle to the tips
+add('Crescent Moon', '#e6bb45', p => { const h = canoe(p), at = [[0, 0], [0, 0]], a = [180, 0]; Array.from({ length: 10 }, (_, i) => i ? .095 : .05).forEach((d, i) => { for (const e of [0, 1]) at[e] = on(at[e], a[e], d);
+    p.crimp(i ? i === 9 ? 'The last pair, close to the tips.' : `The next pair, a little further out (${i + 1} of 10).` : 'Open both ends a little, fold a narrow wedge on each side of the middle, on the outside, and press them flat again. Both ends rise.', h, [{ key: 'left', at: at[0], a: a[0], s: -1, th: 9 }, { key: 'right', at: at[1], a: a[1], s: 1, th: 9 }], true); a[0] -= 9; a[1] += 9; });
+  p.pose(UP, 90, 0, 0); p.pose('Turn it, and the moon is waxing.', 0, 62, 0); });
+export default list;

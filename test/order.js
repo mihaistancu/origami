@@ -15,7 +15,7 @@ for (const m of MODELS) {
     for (let q = 0; q < flat.length; q += 3) { const i = body.vf[flat[q]][0]; parts[i].push([0, 1, 2].map(d => { const j = flat[q + d], v = body.vf[j], c = ap(M.faces[i].M[k], [v[1], v[2]]); return [c[0], c[1], shift[j]]; })); }
     const covers = (i, u, v) => { const b = box[i], Q = folded[i]; return u >= b[0] && u <= b[1] && v >= b[2] && v <= b[3] && Q.every((p, j) => { const q = Q[(j + 1) % Q.length]; return ((q[0] - p[0]) * (v - p[1]) - (q[1] - p[1]) * (u - p[0])) * side[i] > -1e-9; }); };
     const height = (i, u, v) => {
-      for (const [a, b, c] of parts[i]) { const D = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (Math.abs(D) < 1e-14) continue; const f = ((u - a[0]) * (c[1] - a[1]) - (v - a[1]) * (c[0] - a[0])) / D, g = ((b[0] - a[0]) * (v - a[1]) - (b[1] - a[1]) * (u - a[0])) / D; if (f >= -1e-9 && g >= -1e-9 && f + g <= 1 + 1e-9) return P.level[i] + a[2] * (1 - f - g) + b[2] * f + c[2] * g; }
+      for (const [a, b, c] of parts[i]) { const D = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (Math.abs(D) < 1e-14) continue; const f = ((u - a[0]) * (c[1] - a[1]) - (v - a[1]) * (c[0] - a[0])) / D, g = ((b[0] - a[0]) * (v - a[1]) - (b[1] - a[1]) * (u - a[0])) / D; if (f >= -1e-9 && g >= -1e-9 && f + g <= 1 + 1e-9) return P.high(i, u, v) + a[2] * (1 - f - g) + b[2] * f + c[2] * g; }
       return null;
     };
     const seen = new Set(); let most = 0, where = '';
