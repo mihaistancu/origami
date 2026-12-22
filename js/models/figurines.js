@@ -49,7 +49,6 @@ const winged = (p, { neck, tail, yn, yt, wing, rays, set, names = [] }) => { bir
   p.pose(UP, 90, 0, 0); return spread(p, back => [{ a: [-1, H], b: [1, H], m: [0, .3], n: 1, deg: wing, back }], back => R.map(([a, b], i) => ({ a, b, m: tip, n: 1, deg: pleat(i, set), back }))); };
 add('Hummingbird', '#2f9c95', p => winged(p, { neck: [[150, .24], [205]], tail: [[-25]], yn: -.3, yt: -.3, wing: 48, rays: [10, 18, 26, 34, 42, 50], set: 24, names: ['Tuck the tip forward: a long thin bill.'] }), { view: [-30, 30] });
 add('Peacock', '#1f6f8b', p => winged(p, { neck: [[105, .3], [175]], tail: [[0, .3], [-25]], yn: -.36, yt: -.3, wing: 14, rays: [7, 13, 19, 25, 31, 37, 43, 49], set: 34, names: [, 'Let the end of the train hang down.'] }), { view: [20, 15] });
-add('Wyvern', '#3d7a5a', p => winged(p, { neck: [[130, .3], [190]], tail: [[30, .3], [-30]], yn: -.34, yt: -.34, wing: 60, rays: [9, 17, 25, 33, 41, 49], set: 34, names: [, 'Bend the tip of the tail down.'] }), { view: [-40, 28] });
 
 /* ----- the frog base: four long points and a peak ----- */
 

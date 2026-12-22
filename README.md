@@ -2,7 +2,7 @@
 
 **Open it: https://mihaistancu.github.io/origami/**
 
-A web app that shows how 15 origami figures are folded, one step at a time, in 3D. Ten of them were designed for this app and take 44 to 78 folds. Every one is folded from one whole square, without cutting.
+A web app that shows how 14 origami figures are folded, one step at a time, in 3D. Nine of them were designed for this app and take 44 to 78 folds. Every one is folded from one whole square, without cutting.
 
 - Turn the piece and zoom at any moment, including halfway through a fold. The light stays with you, so every side you turn towards you is lit
 - Step forwards or backwards, play the whole sequence, or drag the slider to any point
@@ -33,7 +33,7 @@ Then open http://localhost:4173. You need Node 18 or later. There is nothing to 
 
 | Group | Models |
 | --- | --- |
-| Inventions | Swan (44), Hummingbird (51), Peacock (61), Wyvern (53), Flamingo (64), Ostrich (64), Stag Beetle (66), Scorpion (71), Octopus (78), Moon Rocket (70) |
+| Inventions | Swan (44), Hummingbird (51), Peacock (61), Flamingo (64), Ostrich (64), Stag Beetle (66), Scorpion (71), Octopus (78), Moon Rocket (70) |
 | Figures | Crane (27), Flapping Bird (27), Standing Crane (27), Dragon (43), Phoenix (43) |
 
 A model has to meet these rules to be included:
@@ -64,7 +64,7 @@ Press **Videos** in the library. `catalog.json` lists 692 videos: 361 easy, 231 
 Each one starts from a base with as many points as the figure needs, and every point is then shaped into a part of the body.
 
 - Swan grows out of a kite shape: neck, head and tail are points tucked inside out, and the wings are folded like a fan.
-- Hummingbird, Peacock and Wyvern use the bird base: two narrow points for head and tail, two wide ones for wings, pleated in different ways.
+- Hummingbird and Peacock use the bird base: two narrow points for head and tail, two wide ones for wings, pleated in different ways.
 - The other six use the frog base, which gives four long narrow points and a thick body. The points become necks, beaks, jaws, legs, feet, claws or arms, depending on where each one is turned inside out and how often.
 
 The limbs of the frog-base figures show both sides of the paper in turn, so these are folded from paper dyed through: the inner side is a slightly lighter tone of the same colour.
