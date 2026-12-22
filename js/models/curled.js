@@ -14,10 +14,9 @@ const curl = (p, h, x0, dir, bends, [first, next, last]) => { let x = x0; const 
 const arch = (p, h, x0, dir, bends, texts) => { let at = [x0, 0], a = dir > 0 ? 0 : 180; bends.forEach(([d, th], i) => { at = on(at, a, d); p.crimp(texts[Math.min(i, texts.length - 1)], h, [{ key: dir > 0 ? 'right' : 'left', at, a, s: dir, th }], true); a += dir * th; }); };
 
 const rad = Math.PI / 180, FIRST = 'Open the tip of the long end a little, push a small wedge in on both sides and press it flat again. The tip turns.', OUT = 'Bend the short end in the same way, but with the wedges outside: the neck.';
-// The square is folded to a kite twice and in half: a long thin point at the left, a blunt end at the right. nose: how much of its tip is folded in
-const taper = (p, nose = 0) => { kite(p); p.sym('Fold both long edges in to the centre once more.', [0, -1], [-.2, -1 + .2 / Math.tan(11.25 * rad)], [-.3, .3]);
-  if (nose) p.fold('Fold the top corner over.', [-1, 1 - nose], [1, 1 - nose], [0, .99]);
-  p.turn(); p.fold('Fold it in half along the centre line.', [0, 1], [0, -1], [.1, .5]); const h = halfOf(p); p.rot('Turn it on its side.', -90); return h; };
+// The square is folded to a kite twice and in half: a long thin point at the left, a blunt end at the right. nose: how much of its tip is folded over, in: to the inside
+const taper = (p, nose = 0, inside = false) => { kite(p); p.sym('Fold both long edges in to the centre once more.', [0, -1], [-.2, -1 + .2 / Math.tan(11.25 * rad)], [-.3, .3]);
+  const tip = () => p.fold('Fold the top corner over.', [-1, 1 - nose], [1, 1 - nose], [0, .99]); if (nose && !inside) tip(); p.turn(); if (inside) tip(); p.fold('Fold it in half along the centre line.', [0, 1], [0, -1], [.1, .5]); const h = halfOf(p); p.rot('Turn it on its side.', -90); return h; };
 
 add('Snail', '#b5742f', p => { const h = taper(p, .12);
   curl(p, h, .45, -1, spiral(1.45, .14, 34, 18), [FIRST, 'The next wedge, a little further from the tip: the shell rolls up.', 'One last wedge: the shell is finished.']);
@@ -39,8 +38,17 @@ const canoe = p => { mid(p); p.pre('Fold both lower edges in to the centre and u
   p.rabbit('Bring all four edges to the centre at once. The side corners fold together and stand up; lay them down.', [-1, 1].map(g => ({ v: [Q1 * g, 0], a: [0, 1], b: [0, -1], c: [g, 0], f: [Math.SQRT1_2 * g, Math.SQRT1_2 - 1] })));
   const w = Math.tan(11.25 * rad); p.sym('Fold both lower edges in to the centre once more.', [0, -1], [-w, 0], [-.3, -.1]); p.sym('Fold the upper edges in as well.', [0, 1], [-w, 0], [-.25, .1]);
   p.turn(); p.fold('Fold it in half along the centre line.', [0, 1], [0, -1], [.1, .1]); const h = halfOf(p); p.rot('Turn it on its side.', -90); return h; };
+add('Elf Boot', '#b8222c', p => { const h = taper(p, .3, true);
+  curl(p, h, -.4, -1, spiral(1 - .4, .16, 34, 10), ['Open the tip of the long end a little, push a small wedge in on both sides and press it flat again. The toe turns up.', 'The next wedge, a little further from the tip: the toe curls.', 'One last wedge: the toe is finished.']);
+  arch(p, h, 0, 1, Array.from({ length: 7 }, (_, i) => [i ? .05 : 0, 13]), ['Open the wide end a little, fold a wedge on both sides, on the outside, and press it flat again: the ankle.', 'The next wedge right beside it: the leg of the boot rises.']);
+  p.pose(UP, 90, 0, 0); }, { up: 'white', tint: 0 });
+
 // Both ends bend at the same time, wedge after wedge, from the middle to the tips
-add('Crescent Moon', '#e6bb45', p => { const h = canoe(p), at = [[0, 0], [0, 0]], a = [180, 0]; Array.from({ length: 10 }, (_, i) => i ? .095 : .05).forEach((d, i) => { for (const e of [0, 1]) at[e] = on(at[e], a[e], d);
-    p.crimp(i ? i === 9 ? 'The last pair, close to the tips.' : `The next pair, a little further out (${i + 1} of 10).` : 'Open both ends a little, fold a narrow wedge on each side of the middle, on the outside, and press them flat again. Both ends rise.', h, [{ key: 'left', at: at[0], a: a[0], s: -1, th: 9 }, { key: 'right', at: at[1], a: a[1], s: 1, th: 9 }], true); a[0] -= 9; a[1] += 9; });
+const both = (p, h, at, a, bends, texts) => bends.forEach(([d, th], i) => { for (const e of [0, 1]) at[e] = on(at[e], a[e], d); p.crimp(i ? i === bends.length - 1 ? texts[2] : `${texts[1]} (${i + 1} of ${bends.length}).` : texts[0], h, [{ key: 'left', at: at[0], a: a[0], s: -1, th }, { key: 'right', at: at[1], a: a[1], s: 1, th }], true); a[0] -= th; a[1] += th; });
+add('Heart', '#c8202f', p => { const h = canoe(p), th = 90; p.crimp('Open the middle a little, fold one large wedge over on each side, on the outside, and press them flat. The strip becomes a V.', h, [{ key: 'right', at: [0, 0], a: 0, s: 1, th }], true); p.rot('Turn the corner of the V towards you.', -th / 2);
+  both(p, h, [[0, 0], [0, 0]], [180 - th / 2, th / 2], [.453, .075, .075, .07, .065, .06, .055, .05].map(d => [d, 24]), ['Bend both ends inwards at the same time, with a wedge on each.', 'The next pair, a little further out', 'The last pair: the tips meet.']);
+  p.pose(UP, 90, 0, 0); }, { up: 'white', view: [12, 10] });
+add('Crescent Moon', '#e6bb45', p => { const h = canoe(p);
+  both(p, h, [[0, 0], [0, 0]], [180, 0], Array.from({ length: 10 }, (_, i) => [i ? .095 : .05, 9]), ['Open both ends a little, fold a narrow wedge on each side of the middle, on the outside, and press them flat again. Both ends rise.', 'The next pair, a little further out', 'The last pair, close to the tips.']);
   p.pose(UP, 90, 0, 0); p.pose('Turn it, and the moon is waxing.', 0, 62, 0); });
 export default list;

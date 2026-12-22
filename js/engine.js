@@ -412,7 +412,7 @@ export class Paper {
     const pick = (lo, what) => this.order.filter(f => low.has(f) === lo && (map.has(f) ? map.get(f)[1] : 'S') === what);
     this.order = out ? [...pick(true, 'T'), ...pick(true, 'W').reverse(), ...this.order.filter(f => !map.has(f)), ...pick(false, 'W').reverse(), ...pick(false, 'T')] : [...pick(true, 'S'), ...pick(true, 'W').reverse(), ...pick(true, 'T'), ...pick(false, 'T'), ...pick(false, 'W').reverse(), ...pick(false, 'S')];
     this._layers(this.k, { order: this.order, side: new Map(this.order.map(f => [f, low.has(f) ? -1 : 1])) });
-    for (const f of this.faces) { const m = map.get(f); if (out ? !m || m[1] === 'W' : m) if (!bent.has(f)) bent.set(f, m ? ends[m[0]].key : '-'); }
+    for (const f of this.faces) { const m = map.get(f); if (m && (!out || m[1] === 'W') && !bent.has(f)) bent.set(f, ends[m[0]].key); }
     const last = this.crimps_ ||= {}, held = out ? [] : Object.entries(last).filter(([key, c]) => !c.out && !ends.some(e => e.key === key)).map(([, c]) => c); for (const e of list) last[e.key] = { ...e, id, out };   // bends at the other end give way a little while the strip opens
     return this._step(text, { kind: 'rigid', k0, k1: this.k, motion: { type: 'crimp', id, out, half, under, ends: list, held } });
   }
