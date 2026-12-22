@@ -13,7 +13,7 @@ const DEG = Math.PI / 180;
 
 /* ---------- small maths ---------- */
 export const ap = (m, p) => [m[0] * p[0] + m[1] * p[1] + m[4], m[2] * p[0] + m[3] * p[1] + m[5]];
-const inv = (m, q) => { const x = q[0] - m[4], y = q[1] - m[5]; return [m[0] * x + m[2] * y, m[1] * x + m[3] * y]; };
+export const inv = (m, q) => { const x = q[0] - m[4], y = q[1] - m[5]; return [m[0] * x + m[2] * y, m[1] * x + m[3] * y]; };
 const mul = (a, b) => [
   a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3],
   a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3],
@@ -610,8 +610,8 @@ class Model {
   }
   // The line of a lift over which many layers run, with all the flaps that share it: its middle height, and which layers of the body (-1) take part
   _pinch(s, l) {
-    const F = this.faces, k = l.k0, line = q => q.k0 === k && Math.abs(q.d[0] * l.d[1] - q.d[1] * l.d[0]) < 1e-5 && Math.abs((q.o[1] - l.o[1]) * l.d[0] - (q.o[0] - l.o[0]) * l.d[1]) < 1e-4, flap = i => s.l1.findIndex(q => F[i].tags.has(q.id)), own = s.l1.map((q, j) => line(q) ? j : -1).filter(j => j >= 0), me = s.l1.indexOf(l), E = [];
-    for (const e of this.edges) { if (!e.b) continue; const a = e.a.face, b = e.b.face, x = flap(a), y = flap(b); if (x === y || (!own.includes(x) && !own.includes(y))) continue; const P = [e.a.c0, e.a.c1].map(c => ap(F[a].M[k], this.V[this.corners[c][1]])), t = P.map(p => (p[0] - l.o[0]) * l.d[0] + (p[1] - l.o[1]) * l.d[1]); if (P.some(p => Math.abs((p[1] - l.o[1]) * l.d[0] - (p[0] - l.o[0]) * l.d[1]) > 1e-4)) continue; E.push({ x, y, za: F[a].z[k], zb: F[b].z[k], t }); }
+    const F = this.faces, k = l.k0, line = q => q.k0 === k && Math.abs(q.d[0] * l.d[1] - q.d[1] * l.d[0]) < 1e-5 && Math.abs((q.o[1] - l.o[1]) * l.d[0] - (q.o[0] - l.o[0]) * l.d[1]) < 1e-4, flap = i => s.l1.findIndex(q => F[i].tags.has(q.id)), own = s.l1.map((q, j) => line(q) ? j : -1).filter(j => j >= 0), me = s.l1.indexOf(l), E = [], rest = [];
+    for (const e of this.edges) { if (!e.b) continue; const a = e.a.face, b = e.b.face, x = flap(a), y = flap(b); if (x === y ? x >= 0 : !own.includes(x) && !own.includes(y)) continue; const P = [e.a.c0, e.a.c1].map(c => ap(F[a].M[k], this.V[this.corners[c][1]])), t = P.map(p => (p[0] - l.o[0]) * l.d[0] + (p[1] - l.o[1]) * l.d[1]); const on = P.map(p => Math.abs((p[1] - l.o[1]) * l.d[0] - (p[0] - l.o[0]) * l.d[1]) < 1e-4); if (x === y) { if (on[0] || on[1]) rest.push({ za: F[a].z[k], zb: F[b].z[k], t: t.filter((_, j) => on[j]) }); } else if (on[0] && on[1]) E.push({ x, y, za: F[a].z[k], zb: F[b].z[k], t }); }
     // flaps joined to each other belong together
     const set = new Set([me]); for (let more = true; more;) { more = false; for (const e of E) if (e.x >= 0 && e.y >= 0 && set.has(e.x) !== set.has(e.y)) { set.add(e.x); set.add(e.y); more = true; } }
     const on = E.filter(e => set.has(e.x) || set.has(e.y)); if (!on.length) return null; const all = on.flatMap(e => [e.za, e.zb]), lo = Math.min(...all), hi = Math.max(...all), a = (hi - lo + 1) / 2; if (a < MANY) return null;
@@ -619,7 +619,9 @@ class Model {
     // it goes on as far as the flaps reach along the line, also where they only lie beside each other there
     F.forEach((f, i) => { if (set.has(flap(i))) for (const p of f.poly) { const q = ap(f.M[k], p), x = q[0] - l.o[0], y = q[1] - l.o[1]; if (Math.abs(y * l.d[0] - x * l.d[1]) < a * EPS * 1.25) on.push({ x: 0, y: 0, t: [x * l.d[0] + y * l.d[1]] }); } });
     const t = on.flatMap(e => e.t), t0 = Math.min(...t), z = on.flatMap(e => [[e.x, e.za], [e.y, e.zb]]).filter(q => q[0] < 0).map(q => q[1]), g = { id, p: [l.o[0] + l.d[0] * t0, l.o[1] + l.d[1] * t0], d: [l.d[0], l.d[1]], n: [-l.d[1], l.d[0]], l: Math.max(...t) - t0, mid: (lo + hi) / 2, a, range: new Map(), fresh: [...set].every(j => !s.l0.some(q => q.id === s.l1[j].id && q.ang)) };
-    if (z.length) g.range.set(-1, [Math.min(...z), Math.max(...z)]); s.pinch.push(g); return g;
+    // layers of the body that are joined to one of those on the same line are drawn along with it
+    if (z.length) { const R = [Math.min(...z), Math.max(...z)], t1 = t0 + g.l, near = rest.filter(e => e.za !== e.zb && Math.max(...e.t) > t0 - 1e-4 && Math.min(...e.t) < t1 + 1e-4), into = q => q > R[0] - .01 && q < R[1] + .01; for (let more = true; more;) { more = false; for (const e of near) if (into(e.za) !== into(e.zb)) { R[0] = Math.min(R[0], e.za, e.zb); R[1] = Math.max(R[1], e.za, e.zb); more = true; } } g.range.set(-1, R); }
+    s.pinch.push(g); return g;
   }
   _on(e, [a, b]) { return [e.a.c0, e.a.c1].every(c => { const p = this.V[this.corners[c][1]], L = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2, t = ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / L; return Math.abs(sdist(a, b, p)) < 1e-4 && t > -1e-4 && t < 1 + 1e-4; }); }
   // which steps fold or unfold this edge, and when it first appears

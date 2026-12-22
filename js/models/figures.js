@@ -37,6 +37,11 @@ const halfSide = (p, txt = 'Fold in half along the centre and turn it on its sid
 const A = 'Figures';
 // wing pleats: lines fanning out from the front corner of the wing, or running along it
 const rays = [14, 26, 38, 50].map(a => ray([H, H], a)), bars = [.1, .22, .34, .46].map(h => [[-1, H + h], [1, H + h]]);
+// Spreads the two wings of a standing figure, always the one in front: the first wing, then, from the other side, the second one with its
+// pleats, and at last the pleats of the first one. wing, pleats: the flaps to swing, given whether they hang at the back
+const pleat = (i, deg) => (i % 2 ? 1 : -1) * (i ? 2 : 1) * deg, flipX = q => [-q[0], q[1]], ROUND = 'Turn it round.';
+const spread = (p, wing, pleats, text = 'Spread the wing.') => { p.lift(text, wing(false)).pose(ROUND, 0, 0, 180).lift('Spread the other wing in the same way.', wing(true));
+  return pleats ? p.lift('Set its pleats, up and down in turn, so that it opens like a fan.', pleats(true)).pose(ROUND, 0, 0, 180).lift('Set the pleats of the first wing too.', pleats(false)) : p; };
 const pleats = (L, m) => L.map(([a, b]) => [a, b, m, 1]);
 const crane = (p, o = {}) => { bird(p);
   if (o.pleat) { const m = o.tip; p.pre('Crease four pleats into the wing, opening each one again.', pleats(o.pleat, m)); p.turn(); p.pre('Crease the same four pleats into the other wing.', pleats(o.pleat.map(l => l.map(q => [-q[0], q[1]])), [-m[0], m[1]])); p.turn(); }
@@ -48,12 +53,11 @@ const crane = (p, o = {}) => { bird(p);
   p.rev(o.text || 'Fold the two lower points up inside to make the neck and tail.', [[...bend([0, y], 270, n), [-.012, -.96]], [...bend([0, o.yt || y], 270, s), [.012, -.96]]]);
   p.rev('Fold the tip of the neck down inside to make the head.', [[...head, tip, 1]]);
   p.pose('Stand it up.', 90, 0, 0);
-  p.lift('Fold both wings down and out.', [{ a: [-1, H], b: [1, H], m: [0, .3], n: 1, deg: o.wing || 80 }, { a: [-1, H], b: [1, H], m: [0, .3], n: 1, deg: o.wing || 80, back: true }]);
-  if (o.pleat) p.lift('Set the pleats, up and down in turn, so the wings spread like fans.', [false, true].flatMap(back => o.pleat.map(([a, b], i) => ({ a, b, m: o.tip, n: 1, deg: (i % 2 ? 1 : -1) * (i ? 2 : 1) * (o.set || 32), back })))); };
-add('Crane', A, RED, p => crane(p), { level: 'Advanced', view: [38, 24], up: 'color' });
-add('Flapping Bird', A, SKY, p => crane(p, { neck: 140, tail: 30, wing: 50, head: 235, text: 'Pull the two lower points out to the sides, folding them up inside.' }), { level: 'Advanced', view: [38, 24], up: 'color' });
-add('Standing Crane', A, VIO, p => crane(p, { neck: 108, tail: 40, wing: 25, y: -.36 }), { level: 'Advanced', view: [38, 20], up: 'color' });
+  spread(p, back => [{ a: [-1, H], b: [1, H], m: [0, .3], n: 1, deg: o.wing || 80, back }], o.pleat && (back => o.pleat.map(([a, b], i) => ({ a, b, m: o.tip, n: 1, deg: pleat(i, o.set || 32), back }))), 'Fold the wing down and out.'); };
+add('Crane', A, RED, p => crane(p), { level: 'Advanced', view: [-38, 24], up: 'color' });
+add('Flapping Bird', A, SKY, p => crane(p, { neck: 140, tail: 30, wing: 50, head: 235, text: 'Pull the two lower points out to the sides, folding them up inside.' }), { level: 'Advanced', view: [-12, 20], up: 'color' });
+add('Standing Crane', A, VIO, p => crane(p, { neck: 108, tail: 40, wing: 25, y: -.36 }), { level: 'Advanced', view: [-15, 16], up: 'color' });
 add('Dragon', A, '#d8446a', p => crane(p, { neck: 122, tail: 48, wing: 62, head: 222, pleat: rays, tip: [-.02, .34], set: 34 }), { view: [42, 30], up: 'color' });
 add('Phoenix', A, GOLD, p => crane(p, { neck: 112, tail: 58, wing: 70, head: 212, pleat: bars, tip: [0, .34], set: 36 }), { view: [42, 30], up: 'color' });
-export { onto, Q1, Q2, Q3, H, t, ray, bend, mirror, tipAt, triDown, triUp, kite, kiteDown, cross4, water, prelim, petal, bird, crane };
+export { onto, Q1, Q2, Q3, H, t, ray, bend, mirror, tipAt, triDown, triUp, kite, kiteDown, cross4, water, prelim, petal, bird, crane, flipX, pleat, spread };
 export default list;

@@ -43,6 +43,7 @@ A model has to meet these rules to be included:
 3. A figure: an animal, a creature or an object you can recognise. Patterns and tessellations are left out.
 4. A clear outline and a pose of its own.
 5. It can be folded in reality: no paper passes through paper, and no movement needs the paper to stretch by more than 13 % anywhere (the most in the library is 11 %). The test enforces this too.
+6. Every fold is made on the side you see. If the next fold belongs on the back, the piece is turned over first. The test enforces this as well.
 
 The third and fourth are judged by eye. There is no accepted measure of beauty in origami.
 
@@ -80,7 +81,7 @@ The app plays each model like a video of someone folding it. Every hand movement
 - A whole stack bent up out of the flat, like the Scorpion's tail, does not kink at one line: it curves evenly over a short length (`bend` in a lift, 4.5 mm for the tail) and runs on straight, with every layer the same distance from the middle of the curve.
 - `js/studio.js` lights the paper like a photo on a plain white background, with no table and no shadow around the piece. The light is fixed to the viewer: a large soft window up to the left and an even white dome behind the viewer, split into 36 small lights, each with its own shadow so that folds grow a little darker inside. When you drag, the piece turns in this light, so whatever side you look at is lit. While nothing moves, 96 slightly different pictures are averaged into one. While the piece turns or the paper moves, the light already worked out travels along with every spot of the paper, corrected for the new angle to the light, so shading stays smooth in motion too.
 - `js/looks.js` draws the two other views, without light, shadow or texture: the triangles of the drawing, and evenly spread points of the sheet with their links, blue where the paper is flat and orange where it is bent.
-- `js/view.js` keeps the piece still. There is one viewpoint for all the folds between two turns of the whole piece, so while paper is folded only the fold moves. The viewpoint changes only while the piece is turned anyway, and it turns on the spot, about its own middle. When the last fold is done the viewer comes closer once.
+- `js/view.js` keeps the piece in the middle of the picture. A fold shifts the middle of the piece: a square folded in half lies on one side of where it lay before. So while the hands move the paper, the whole piece glides by just as much the other way, in one straight line, exactly as far as the hands have come. Creases that are only pressed and opened again move nothing, and nothing bobs up and down with a lifted flap. The direction of view and the distance change only while the piece is turned anyway, and it turns on the spot, about its own middle. When the last fold is done the viewer comes closer once.
 - `js/catalog.js` shows the video catalog. It loads `catalog.json` the first time the list is opened.
 - `js/collide.js` finds paper that passes through paper: in the flat states (impossible layer orders), while the paper moves (how deep one panel reaches through another), and where whole panels turn (no layer may come out on the other side of a layer it lay on, however closely they lie).
 
@@ -100,7 +101,7 @@ This is a test, not a replacement, and the normal view is now the better one. Th
 npm test
 ```
 
-`npm test -- crane scorpion` checks just those models. Without names it folds every model and checks that every figure is folded from one whole square, that the paper never tears, jumps, rushes or passes through itself, and that each step ends exactly where the next one begins. It also checks on the drawn paper that all layers lie in the right order after every step, that the paper is closed on all sides and that the piece keeps still while it is folded.
+`npm test -- crane scorpion` checks just those models. Without names it folds every model and checks that every figure is folded from one whole square, that the paper never tears, jumps, rushes or passes through itself, and that each step ends exactly where the next one begins. It also checks on the drawn paper that all layers lie in the right order after every step, that the paper is closed on all sides, that the piece keeps still in the middle of the picture while it is folded, and that every fold is made on the side one sees.
 
 ## Licence
 

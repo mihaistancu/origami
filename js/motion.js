@@ -5,7 +5,7 @@
 // open two layers like a book to push a point inside, and so on. Nothing overlaps
 // and nothing is skipped. Flaps are simulated sheets (sheet.js). Collapses, petal
 // folds and reverse folds move along exact paths on which no panel bends or stretches.
-import { EPS, ap, sdist, cen, inside, polysOverlap, qrot, qslerp } from './engine.js';
+import { EPS, ap, inv, sdist, cen, inside, polysOverlap, qrot, qslerp } from './engine.js';
 import { Sheet, jerk, bulge } from './sheet.js';
 
 const PI = Math.PI, smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
@@ -384,6 +384,14 @@ function spineOf(M, r) {
   let c = unit(d1); if (dot(c, n1) < 0) c = [-c[0], -c[1]];
   return r.spine = { V, r1, n1, al: Math.atan2(dot(c, n1), dot(c, r1)), a: r.a, b: r.b };
 }
+// The same spine in the flat state k: if the whole piece has been turned since that fold was made, the spine turned with it. over: it now lies
+// face down, so that the upper half of the point is the lower one.
+function spineAt(M, r, k) {
+  const S = spineOf(M, r), W = M.steps.filter(s => s.whole && s.k0 > r.k && s.k1 <= k); if (!W.length) return S; const C = r.turned ||= new Map(), n = W.length; if (C.has(n)) return C.get(n);
+  let T = [1, 0, 0, 1, 0, 0]; const f = M.faces[0], det = m => m[0] * m[3] - m[1] * m[2];
+  for (const s of W) { const q = [[0, 0], [1, 0], [0, 1]].map(p => ap(f.M[s.k1], inv(f.M[s.k0], p))), R = [q[1][0] - q[0][0], q[2][0] - q[0][0], q[1][1] - q[0][1], q[2][1] - q[0][1], ...q[0]], e = ap(R, [T[4], T[5]]); T = [R[0] * T[0] + R[1] * T[2], R[0] * T[1] + R[1] * T[3], R[2] * T[0] + R[3] * T[2], R[2] * T[1] + R[3] * T[3], ...e]; }
+  const v = d => [T[0] * d[0] + T[1] * d[1], T[2] * d[0] + T[3] * d[1]], out = { V: ap(T, S.V), r1: v(S.r1), n1: v(S.n1), al: S.al, a: ap(T, S.a), b: ap(T, S.b), over: det(T) < 0 }; C.set(n, out); return out;
+}
 // To push a point inside, the piece is opened like a book. The folder keeps one half still on its place and swings the other one away: here
 // the half in front keeps still, and everything else moves around it, turned rigidly.
 function held(M, act) {
@@ -410,14 +418,14 @@ function held(M, act) {
 function book(M, r, k, k1) {
   const faces = M.faces, N = r.id, all = parts(M).filter(p => p.id < N), q2 = f => cen(f.poly.map(p => ap(f.M[k], p))), tip = f => f.tags.has(N);
   const parent = r => { const own = faces.filter(f => f.tags.has(r.id)); return all.filter(p => p.id < r.id && own.every(f => f.tags.has(p.id))).pop(); };
-  const line = r => { const L = []; for (let p = r; p; p = parent(p)) L.unshift(p); return L; }, up = line(r).slice(0, -1), S0 = spineOf(M, up[0] || r), { V, r1, n1 } = S0, own = spineOf(M, r);
+  const line = r => { const L = []; for (let p = r; p; p = parent(p)) L.unshift(p); return L; }, spine = p => spineAt(M, p, k), half = p => f => f.tags.has('h' + p.id) === !spine(p).over ? 1 : -1, up = line(r).slice(0, -1), S0 = spine(up[0] || r), { V, r1, n1 } = S0, own = spine(r);
   // The other points already reversed on the same spine swing along with it. One that lies wholly on one side of the opening just rides along.
   const rides = p => r.side && !r.out && [1, -1].some(s => ['h', 'l'].every(g => faces.some(f => f.tags.has(g + p.id) && r.side.get(f) === s)) && !faces.some(f => f.tags.has(p.id) && r.side.get(f) === -s));
   const same = S => Math.abs(crs(S.r1, r1)) < 1e-4 && Math.abs(crs(sub(S.V, V), r1)) < 1e-4 && dot(S.n1, n1) > 0;
-  const mates = all.map(line).filter(L => L[0] === up[0] || same(spineOf(M, L[0])) && !rides(L[0])).reverse();   // the last bend first
+  const mates = all.map(line).filter(L => L[0] === up[0] || same(spine(L[0])) && !rides(L[0])).reverse();   // the last bend first
   const role = faces.map(f => {
-    if (tip(f)) return { t: 'tip', S: up.map(p => p.spine), s: f.tags.has('h' + N) ? 1 : -1 };
-    const L = mates.find(L => f.tags.has(L.at(-1).id)); if (L) return { t: 'mate', S: L.map(p => spineOf(M, p)), s: f.tags.has('h' + L.at(-1).id) ? 1 : -1 };
+    if (tip(f)) return { t: 'tip', S: up.map(spine), s: half(r)(f) };
+    const L = mates.find(L => f.tags.has(L.at(-1).id)); if (L) return { t: 'mate', S: L.map(spine), s: half(L.at(-1))(f) };
     return dot(sub(q2(f), V), n1) < 1e-6 ? { t: '' } : { t: 'base', s: 0 };
   });
   // the opening lies between two layers, not at the middle of the stack
@@ -456,7 +464,7 @@ function book(M, r, k, k1) {
   const close = (S, q) => { let w = 1; for (let j = S.length; j-- && w;) { w *= near(sdist(S[j].a, S[j].b, q)); q = over(S[j], q); } return w && w * near(dot(sub(q, V), n1)); };
   return {
     grid: gridOf(k, V, n1, r1, j => !!role[j].t, .012, .035, .06), from: [null, k], into: [null, k1], T, begin(u) {
-      const open = u < 0.4, w = open ? jerk(u / 0.4) : 1 - jerk((u - 0.4) / 0.6); be = PI / 2 * w; v = smooth((u - 0.3) / 0.5); F = new Map([[own, bent(own, open)]]); for (const L of mates) for (const p of L) if (!F.has(p.spine)) F.set(p.spine, bent(p.spine));
+      const open = u < 0.4, w = open ? jerk(u / 0.4) : 1 - jerk((u - 0.4) / 0.6); be = PI / 2 * w; v = smooth((u - 0.3) / 0.5); F = new Map([[own, bent(own, open)]]); for (const L of mates) for (const p of L) if (!F.has(spine(p))) F.set(spine(p), bent(spine(p)));
     },
     point(fi, f, x, y, o) {
       const g = role[fi], q = ap(f.M[k], [x, y]), c = lerp(c0, c1, v), h = lerp(f.z[k] * EPS - c0, f.z[k1] * EPS - c1, v);

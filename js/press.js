@@ -14,12 +14,12 @@ const TIP = .8;                                                      // half the
 const BEHIND = 3;                                                      // by how many layers inner folds stay behind the outer ones there
 const APART = 1.35;                                                     // folds that lie back to back keep their round backs on their own side: that many layers
 const CONE = [.22, .58, 1], WIDE = [.11, .22, .38, .58, .78, 1], SPOT = [.38, 1];                                             // the same around a point where creases meet
-const ROWS = [.1, .28, .58, 1], FEW = [.2, .58, 1], LEAST = [.38, 1];                                          // where the drawing cuts the paper to follow the curve
+const ROWS = [.1, .28, .58, 1], MANY = [.1, .22, .38, .58, .78, 1], FEW = [.2, .58, 1], LEAST = [.38, 1];                                          // where the drawing cuts the paper to follow the curve
 // how much of its height a stack of half thickness a (in layers) keeps at distance r from the line where it bends
 // How many lines a bend gets goes by its size: one less than half a millimetre long looks the same with two of them.
 const FLAT = 4.5;                                                       // folds that span fewer layers than this stay round: a tenth of a millimetre
-const FINE = .024, SMALL = .009, ROUGH = .013;
-const rows = g => g.full || g.reach > FINE ? ROWS : g.reach > SMALL ? FEW : LEAST, rings = t => t.full || t.reach > FINE * 2 ? WIDE : t.reach > SMALL ? CONE : SPOT;
+const FINE = .014, SMALL = .007, ROUGH = .013;
+const rows = g => g.hinge && g.a > 8 ? MANY : g.full || g.reach > FINE ? ROWS : g.reach > SMALL ? FEW : LEAST, rings = t => t.full || t.reach > FINE * 2 ? WIDE : t.reach > SMALL ? CONE : SPOT;
 export const pinch = (r, a) => (TIP + (a - TIP) * bow(r / (a * EPS))) / a;
 export const thick = (mid, lo, hi) => Math.max(hi - mid, mid - lo) + .5;
 export const bow = x => x >= REACH ? 1 : Math.sqrt((ROUND + 1) ** 2 - (REACH - x) ** 2) - ROUND;
