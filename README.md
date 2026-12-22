@@ -2,7 +2,7 @@
 
 **Open it: https://mihaistancu.github.io/origami/**
 
-A web app that shows how 24 origami figures are folded, one step at a time, in 3D. Nineteen of them were designed for this app: nine take 44 to 78 folds, and ten smaller ones take 30 to 35 steps. Every one is folded from one whole square, without cutting.
+A web app that shows how 15 origami figures are folded, one step at a time, in 3D. Ten of them were designed for this app and take 44 to 81 folds. Every one is folded from one whole square, without cutting.
 
 - Turn the piece and zoom at any moment, including halfway through a fold. The light stays with you, so every side you turn towards you is lit
 - Step forwards or backwards, play the whole sequence, or drag the slider to any point
@@ -31,21 +31,21 @@ Then open http://localhost:4173. You need Node 18 or later. There is nothing to 
 
 ## What is in the library
 
-The number of folds is in brackets. A step can hold more than one fold, or none, such as turning the model over or bending a finished part.
+The number of folds is in brackets.
 
 | Group | Models |
 | --- | --- |
-| Inventions, 30 to 35 steps | Sword (38), Cactus (39), Angel (24), Santa Claus (24), Christmas Stocking (24), Crown (24), Strawberry (25), Chess Knight (24), Toadstool (25), Waistcoat (26) |
-| Inventions, 40 folds and more | Swan (44), Hummingbird (51), Peacock (61), Flamingo (64), Ostrich (64), Stag Beetle (66), Scorpion (71), Octopus (78), Moon Rocket (70) |
+| Inventions | Swan (44), Hummingbird (51), Peacock (61) |
+| Frog base | Frog (81), Flamingo (64), Ostrich (64), Stag Beetle (66), Scorpion (71), Octopus (78), Moon Rocket (70) |
 | Figures | Crane (27), Flapping Bird (27), Standing Crane (27), Dragon (43), Phoenix (43) |
 
 A model has to meet these rules to be included:
 
-1. At least 40 folds or at least 30 steps for the Inventions, and more than 20 folds for the Figures. Folds do not include turning the paper over or the final gathering. The test enforces this.
+1. More than 20 folds for the Figures, and at least 40 folds or 30 steps for all others. Folds do not include turning the paper over or the final gathering. The test enforces this.
 2. One whole square. Nothing is cut off, and no figure starts from a strip or another shape. The test enforces this.
 3. A figure: an animal, a creature or an object you can recognise. Patterns and tessellations are left out.
 4. A clear outline and a pose of its own. Round shapes are not made from a row of many small folds.
-5. It can be folded in reality: no paper passes through paper, and no movement needs the paper to stretch by more than 13 % anywhere (the most in the library is 12 %). The test enforces this too.
+5. It can be folded in reality: no paper passes through paper, and no movement needs the paper to stretch by more than 13 % anywhere (the most in the library is 9 %). The test enforces this too.
 6. Every fold is made on the side you see. If the next fold belongs on the back, the piece is turned over first. The test enforces this as well.
 
 The third and fourth are judged by eye. There is no accepted measure of beauty in origami.
@@ -64,13 +64,11 @@ Press **Videos** in the library. `catalog.json` lists 692 videos: 361 easy, 231 
 
 ## How the inventions are built
 
-Most start from a base with as many points as the figure needs, and every point is then shaped into a part of the body. The others start from the plain square and use the two colours of the paper.
+Each one starts from a base with as many points as the figure needs, and every point is then shaped into a part of the body.
 
 - Swan grows out of a kite shape: neck, head and tail are points tucked inside out, and the wings are folded like a fan.
 - Hummingbird and Peacock use the bird base: two narrow points for head and tail, two wide ones for wings, pleated in different ways.
-- Flamingo, Ostrich, Stag Beetle, Scorpion, Octopus and Moon Rocket use the frog base, which gives four long narrow points and a thick body. The points become necks, beaks, jaws, legs, feet, claws or arms, depending on where each one is turned inside out and how often.
-- Sword and Cactus use the bird base too: the two narrow points become the arms, each folded in between its own layers twice, and the wide ones become the blade or the trunk.
-- Angel, Santa Claus, Christmas Stocking, Crown, Strawberry, Chess Knight, Toadstool and Waistcoat start from the plain square and get their pictures from the two sides of the paper: wherever an edge is folded over, the other colour shows, as in Santa's beard, the knight's mane or the shirt under the waistcoat.
+- The seven in the Frog base group start from the frog base, which gives four long narrow points, a peak and a thick body. The points become necks, beaks, jaws, legs, feet, claws or arms, depending on where each one is turned inside out and how often. The base has its name from the traditional frog. The Frog here sits up: its back is bent to a roof, and it stands on its four legs.
 
 The limbs of the frog-base figures show both sides of the paper in turn, so these are folded from paper dyed through: the inner side is a slightly lighter tone of the same colour.
 
@@ -87,6 +85,7 @@ The app plays each model like a video of someone folding it. Every hand movement
 - `js/studio.js` lights the paper like a photo on a plain white background, with no table and no shadow around the piece. The light is fixed to the viewer: a large soft window up to the left and an even white dome behind the viewer, split into 36 small lights, each with its own shadow so that folds grow a little darker inside. When you drag, the piece turns in this light, so whatever side you look at is lit. While nothing moves, 96 slightly different pictures are averaged into one. While the piece turns or the paper moves, the light already worked out travels along with every spot of the paper, corrected for the new angle to the light, so shading stays smooth in motion too.
 - `js/looks.js` draws the two other views, without light, shadow or texture: the triangles of the drawing, and evenly spread points of the sheet with their links, blue where the paper is flat and orange where it is bent.
 - `js/view.js` keeps the piece in the middle of the picture. A fold shifts the middle of the piece: a square folded in half lies on one side of where it lay before. So while the hands move the paper, the whole piece glides by just as much the other way, in one straight line, exactly as far as the hands have come. Creases that are only pressed and opened again move nothing, and nothing bobs up and down with a lifted flap. The direction of view and the distance change only while the piece is turned anyway, and it turns on the spot, about its own middle. When the last fold is done the viewer comes closer once.
+- `js/shelf.js` writes the library. The same cards are stored in `index.html`, and every figure has a ready-made picture in `thumbs/`, so the library is there at once, before the 3D code has loaded.
 - `js/catalog.js` shows the video catalog. It loads `catalog.json` the first time the list is opened.
 - `js/collide.js` finds paper that passes through paper: in the flat states (impossible layer orders), while the paper moves (how deep one panel reaches through another), and where whole panels turn (no layer may come out on the other side of a layer it lay on, however closely they lie).
 
@@ -107,6 +106,8 @@ npm test
 ```
 
 `npm test -- crane scorpion` checks just those models. Without names it folds every model and checks that every figure is folded from one whole square, that the paper never tears, jumps, rushes or passes through itself, and that each step ends exactly where the next one begins. It also checks on the drawn paper that all layers lie in the right order after every step, that the paper is closed on all sides, that the piece keeps still in the middle of the picture while it is folded, and that every fold is made on the side one sees.
+
+After adding or changing a figure, run `npm run thumbs` and open the address it prints in Chrome or Edge. It takes new pictures and writes the cards into `index.html`. The test tells you if a picture is out of date.
 
 ## Licence
 

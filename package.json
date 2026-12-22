@@ -7,6 +7,7 @@
   "license": "MIT",
   "scripts": {
     "start": "node serve.js",
-    "test": "node test/all.js"
+    "test": "node test/all.js",
+    "thumbs": "node tools/thumbs.mjs"
   }
 }

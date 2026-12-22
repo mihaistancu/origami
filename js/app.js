@@ -3,6 +3,7 @@ import { OrbitControls } from '../vendor/OrbitControls.js';
 import { Story } from './engine.js';
 import { MODELS, CATEGORIES } from './models/index.js';
 import { PaperMesh, Pages, toTable } from './mesh.js';
+import { shelf } from './shelf.js';
 import { Studio, backdrop } from './studio.js';
 import { Looks } from './looks.js';
 import { View, zoom } from './view.js';
@@ -153,25 +154,15 @@ $('#menu').onclick = () => $('#library').classList.add('open'); $('#close').oncl
 addEventListener('hashchange', e => { const [id, s] = new URL(e.newURL).hash.slice(1).split('/'); if (id) open(id, +s || 0); });
 
 /* ---------- library ---------- */
-const thumbs = new Map(), small = document.createElement('canvas'), SIZE = 240, tscene = new THREE.Scene(), tcam = new THREE.PerspectiveCamera(24, 1, 0.1, 50), shot = new THREE.WebGLRenderTarget(SIZE, SIZE, { generateMipmaps: false }); small.width = small.height = SIZE;
-let photo = null;
-function thumb(m) {
-  if (thumbs.has(m.id)) return thumbs.get(m.id);
-  if (!photo) { photo = new Studio(renderer, studio); photo.setSize(SIZE, SIZE); }
-  const S = load(m), M = S.figure, p = new PaperMesh(M, m.color), b = M.box[M.n], v = new View(S).end.side; p.update(M.n, false);
-  const posed = v[1] < 50, a = v[0] * Math.PI / 180, e = (posed ? v[1] : 78) * Math.PI / 180, d = b.r * 5.05;
-  p.mesh.quaternion.copy(toTable); tscene.add(p.mesh);
-  const c = new THREE.Vector3(b.c[0], b.c[2], -b.c[1]);
-  tcam.position.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(d).add(c); tcam.lookAt(c);
-  for (let k = 0; k < 16; k++) photo.render(tscene, tcam, p, k > 0, true);
-  photo.develop(shot, true); tscene.remove(p.mesh); p.dispose(); studio.n = 0; dirty = true;
-  const px = new Uint8Array(SIZE * SIZE * 4), g = small.getContext('2d'), img = g.createImageData(SIZE, SIZE); renderer.readRenderTargetPixels(shot, 0, 0, SIZE, SIZE, px); renderer.setRenderTarget(null);
-  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) { const i = ((SIZE - 1 - y) * SIZE + x) * 4, o = (y * SIZE + x) * 4, t = px[i + 3]; for (let q = 0; q < 3; q++) img.data[o + q] = t ? Math.min(255, px[i + q] * 255 / t) : 0; img.data[o + 3] = t; }
-  g.putImageData(img, 0, 0); const url = small.toDataURL(); thumbs.set(m.id, url); return url;
+// Every card has a ready-made picture (thumbs/). If one is missing, it is drawn here instead, one after the other.
+const drawn = new Map(), queue = []; let busy = false;
+async function pump() {
+  const { photograph } = await import('./photo.js');
+  for (let i; i = queue.shift();) { const id = i.closest('.card')?.dataset.id; if (!i.isConnected || !id) continue; if (!drawn.has(id)) { drawn.set(id, photograph(renderer, load(MODELS.find(m => m.id === id)), studio).toDataURL()); studio.n = 0; dirty = true; } i.src = drawn.get(id); await new Promise(r => setTimeout(r)); }
 }
-const queue = []; let busy = false;
-function pump() { const i = queue.shift(); if (!i) { busy = false; return; } if (i.isConnected) { const img = new Image(); img.alt = ''; img.src = thumb(MODELS.find(m => m.id === i.parentElement.dataset.id)); i.replaceWith(img); } setTimeout(pump, 0); }
-const seen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { seen.unobserve(e.target); queue.push(e.target); } if (!busy && queue.length) { busy = true; pump(); } }, { root: $('#grid'), rootMargin: '300px' });
+const missing = i => { if (i.src.startsWith('data:') || queue.includes(i)) return; queue.push(i); if (!busy) { busy = true; pump().catch(console.error).finally(() => { busy = false; }); } };
+$('#grid').addEventListener('error', e => { if (e.target.matches?.('.card img')) missing(e.target); }, true);
+$('#grid').addEventListener('click', e => { const b = e.target.closest('.card'); if (b && !(e.metaKey || e.ctrlKey || e.shiftKey)) { e.preventDefault(); open(b.dataset.id); labels(); } });
 // the library lists the figures of the app, or the videos of the catalog (catalog.js)
 const catalog = new Catalog(MODELS, id => { open(id); labels(); }), kept = { models: ['', '', ''], videos: ['', '', ''] }; let tab = 'models';
 const boxes = () => [$('#search'), $('#cat'), $('#level')];
@@ -185,21 +176,13 @@ document.querySelectorAll('#tabs button').forEach(b => { b.onclick = () => setTa
 $('#level').append(new Option('All levels', ''), ...LEVELS.map(l => new Option(l, l)));
 function library() {
   if (tab === 'videos') { catalog.show($('#grid'), { text: $('#search').value, group: $('#cat').value, level: $('#level').value }); return; }
-  catalog.seen?.disconnect(); const q = $('#search').value.trim().toLowerCase(), c = $('#cat').value, out = [];
-  for (const k of CATEGORIES) {
-    const list = MODELS.filter(m => m.cat === k.name && (!c || c === k.name) && (!q || (m.name + ' ' + m.cat).toLowerCase().includes(q)));
-    if (!list.length) continue;
-    const h = document.createElement('h3'); h.textContent = k.name; const note = document.createElement('p'); note.textContent = k.note;
-    const d = document.createElement('div'); d.className = 'cards';
-    for (const m of list) { const b = document.createElement('button'); b.className = 'card'; b.dataset.id = m.id; const i = document.createElement('i'); b.append(i, m.name); b.setAttribute('aria-current', cur && cur.def.id === m.id); b.onclick = () => { open(m.id); labels(); }; d.append(b); seen.observe(i); }
-    out.push(h, note, d);
-  }
-  if (!out.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'No models match. Try a shorter word or another category.'; out.push(p); }
-  $('#grid').replaceChildren(...out); $('#grid').scrollTop = 0;
+  catalog.seen?.disconnect(); $('#grid').innerHTML = shelf(MODELS, CATEGORIES, { text: $('#search').value, group: $('#cat').value }); mark(); $('#grid').scrollTop = 0;
 }
+// the card of the open figure; pictures that failed to load before this script ran
+function mark() { for (const b of document.querySelectorAll('.card')) { b.setAttribute('aria-current', !!cur && cur.def.id === b.dataset.id); const i = b.querySelector('img'); if (i.complete && !i.naturalWidth) missing(i); } }
 function categories() { return [new Option(`All ${MODELS.length} models`, ''), ...CATEGORIES.map(k => new Option(`${k.name} (${MODELS.filter(m => m.cat === k.name).length})`, k.name))]; }
 $('#cat').append(...categories()); $('#search').oninput = library; $('#cat').onchange = $('#level').onchange = library;
 
 resize();
 { const [id, s] = location.hash.slice(1).split('/'); open(id || 'phoenix', +s || 0); }
-library(); requestAnimationFrame(frame);
+mark(); requestAnimationFrame(frame);   // the cards are already there (index.html)

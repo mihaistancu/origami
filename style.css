@@ -14,11 +14,11 @@ h1 { font-size:24px; font-weight:700; letter-spacing:-.02em; line-height:1.2; }
 #grid h3 { font-size:14px; font-weight:650; padding:18px 4px 4px; }
 #grid h3 + p { font-size:13px; color:var(--soft); padding:0 4px 8px; }
 .cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; align-items:start; }
-.card { border:0; background:none; padding:4px 2px 8px; border-radius:10px; text-align:center; font-size:12.5px; line-height:1.25; min-width:0; overflow-wrap:break-word; }
-.card img,.card i { display:block; width:100%; aspect-ratio:1; border-radius:8px; background:#fff; margin-bottom:5px; }
-.card:hover i,.card:hover img { box-shadow:0 0 0 2px var(--line); }
+.card { display:block; color:inherit; text-decoration:none; border:0; background:none; padding:4px 2px 8px; border-radius:10px; text-align:center; font-size:12.5px; line-height:1.25; min-width:0; overflow-wrap:break-word; }
+.card img { display:block; width:100%; height:auto; aspect-ratio:1; border-radius:8px; background:#fff; margin-bottom:5px; }
+.card:hover img { box-shadow:0 0 0 2px var(--line); }
 .card[aria-current=true] { font-weight:650; }
-.card[aria-current=true] img,.card[aria-current=true] i { box-shadow:0 0 0 2px var(--ink); }
+.card[aria-current=true] img { box-shadow:0 0 0 2px var(--ink); }
 .none { padding:24px 6px; color:var(--soft); }
 .note { font-size:13px; color:var(--soft); padding:12px 4px 0; }
 #grid h3 + .here { color:var(--ink); }

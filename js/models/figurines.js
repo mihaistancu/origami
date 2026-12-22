@@ -1,7 +1,7 @@
 // Figurines designed for this collection. Each is folded step by step from one uncut square.
 import { H, t, ray, bend, mirror, tipAt, kite, prelim, bird, pleat, spread } from './figures.js';
 const list = [], add = (name, color, build, o = {}) => list.push({ name, cat: 'Inventions', color, build, level: 'Advanced', up: 'color', view: [38, 18], ...o });
-const dyed = (name, color, build, o) => add(name, color, build, { tint: .08, ...o });
+const dyed = (name, color, build, o) => add(name, color, build, { cat: 'Frog base', tint: .08, ...o });
 const rad = Math.PI / 180, on = (at, a, d) => [at[0] + t(a)[0] * d, at[1] + t(a)[1] * d], UP = 'Stand it up.', ROUND = 'Turn it round.';
 const NUM = ['', '', ' twice, at different places', ' three times, at different places', ' four times, at different places'];
 
@@ -81,6 +81,21 @@ const side = (p, lean) => { p.pose(UP, 90, 0, 0); p.pose('Lean it back until it 
 const umbrella = (p, first, then) => { [false, true].forEach(back => { if (back) p.pose(ROUND, 0, 0, 180); p.lift(back ? then : first, [1, -1].map(s => ({ a: [0, 0], b: [0, -1], m: [.06 * s, -.2], n: 1, deg: 45, back }))); }); return p; };
 
 // From here on the limbs turn inside out again and again: paper dyed through, so that the inner side fits wherever it shows
+// A line across a limb at q, which runs in the direction dir, and the same line on both sides of the body
+const across = (q, dir) => [on(q, dir + 90, .2), on(q, dir - 90, .2)];
+const both = ([a, b], m, deg, o) => [-1, 1].map(g => ({ a: [a[0] * g, a[1]], b: [b[0] * g, b[1]], m: [m[0] * g, m[1]], n: 99, deg, ...o }));
+// The Frog sits on four feet: its back is bent to a roof, the thighs stand up from it, and knees and elbows bend down to the ground.
+dyed('Frog', '#5f9e3a', p => { const hip = [0, -.56], arm = [0, -.58], left = L => L.map(([d, ...l]) => [180 - d, ...l]), B = [[5, .2], [255, .16], [340]], F = [[45, .22], [-20]];   // directions of the right legs
+  frogBase(p); limbs(p, pairs([hip[1], ...left(B)], [arm[1], ...left(F)]),
+    { B: ['They become the front legs.', 'Open each point a little and turn it up and out, inside out.', 'Bend the ends outwards for the feet.'], F: ['They become the long hind legs.', 'Turn them out to the sides too.', 'Bend the knees.', 'Bend the ends out again: big feet, ready to jump.'] });
+  p.turn('Turn the frog on its back.'); p.fold('Fold the tip of the peak over: a blunt nose.', [-1, -.13], [1, -.13], [0, -.02], 99); p.turn('Turn it over again.');
+  const eye = (rx, ry, c) => [-1, 1].map(g => [.036 * g, -.185, rx, ry, c]); p.draw('Draw two eyes.', [...eye(.015, .018, '#f6e7a0'), ...eye(.006, .012, '#16181d')]);
+  const K = on(hip, 5, .2), H = on(K, 255, .16), E = on(arm, 45, .22), lift = (text, q, dir, to, deg) => p.lift(text, both(across(q, dir), to, deg));
+  p.lift('Bend both halves of the body down softly along the middle of the back.', both([[0, -1], [0, 1]], [.09, -.35], -34, { bend: .04 }));
+  lift('Raise the thighs, so that the knees stand up on both sides.', on(hip, 5, .09), 5, on(hip, 5, .13), 45);
+  lift('Bend the hind legs down at the knees.', on(K, 255, .045), 255, on(K, 255, .08), -88); lift('Bend the hind feet up again until they lie flat.', on(H, 255, -.01), 255, on(H, 340, .07), 53);
+  lift('Bend the front legs down at the elbows, until the frog rests on them.', on(E, -20, .03), -20, on(E, -20, .07), -28);
+  p.pose('Set it down on its feet.', 38, 0, 0); }, { view: [35, 22] });
 dyed('Flamingo', '#e8849a', p => { frogBase(p); side(limbs(p, { LF: [-.56, [155]], LB: [-.56, [140, .2], [250]], RF: [-.56, [348, .2], [302, .15], [405]], RB: [-.6, [436]] },
   { B: ['One becomes a leg. The spare one will hide inside.', 'Open the leg a little and turn it aside, inside out. Push the spare point up inside the body.', 'Bend its knee: a flamingo rests on one leg.'], F: ['They become the other leg and the neck.', 'Turn them aside too. The left one is the leg it stands on, the right one the neck.', 'Bend the neck back again.', 'Tuck the tip of the neck down to make the head.'] }), -115); }, { view: [15, 12] });
 dyed('Ostrich', '#4a4a55', p => { frogBase(p); side(limbs(p, { LF: [-.56, [130, .22], [190]], LB: [-.56, [165, .22], [215]], RF: [-.56, [325, .3], [240]], RB: [-.6, [436]] },

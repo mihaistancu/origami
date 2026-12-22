@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8"><title>Pictures for the library</title>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+<body style="font:15px sans-serif; margin:24px"><p id="say">Taking the pictures…</p><div id="all"></div>
+<script type="module">
+import * as THREE from 'three';
+import { Story } from '../js/engine.js';
+import { MODELS } from '../js/models/index.js';
+import { photograph } from '../js/photo.js';
+const renderer = new THREE.WebGLRenderer({ antialias: false }), say = document.querySelector('#say'), only = new URLSearchParams(location.search).getAll('id'); let n = 0;
+try {
+  for (const m of MODELS.filter(m => !only.length || only.includes(m.id))) {
+    const c = photograph(renderer, new Story(m), undefined, 64); c.style.width = '150px'; document.querySelector('#all').append(c);
+    const r = await fetch('/save?id=' + m.id, { method: 'POST', headers: { 'content-type': 'image/webp' }, body: await new Promise(done => c.toBlob(done, 'image/webp', .92)) }); if (!r.ok) throw Error(`${m.id}: ${await r.text()}`);
+    say.textContent = `${++n} pictures saved, the last one: ${m.name}`; await new Promise(done => setTimeout(done));
+  }
+  const r = await fetch('/finish', { method: 'POST' }); say.textContent = `Done. ${n} pictures saved. ${await r.text()}`;
+} catch (e) { say.textContent = 'Stopped. ' + e.message; }
+</script>
