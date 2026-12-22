@@ -8,7 +8,7 @@ import { MODELS, CATEGORIES } from '../js/models/index.js';
 import { Crossings, Sides, stacking } from '../js/collide.js';
 // contact closer than a few sheets is below what can be seen
 const PAGES = 6;   // on an old crease a whole page turns: its two sides part by the layers that lie between them
-const MIN_FOLDS = m => ({ Figures: 21, Classics: 6 })[m.cat] || 40, TOUCH = .006, SWAP = .0002, SHUT = 2.5, LINE = 1.5, TIP = .0365, STEP = 1, TWIN = 1.5, CORNER = 1, TIGHT = .05, GIVE = .13;   // more than 57 degrees within a few millimetres looks like a crease
+const MIN_FOLDS = m => m.cat === 'Figures' ? 21 : 40, TOUCH = .006, SWAP = .0002, SHUT = 2.5, LINE = 1.5, TIP = .0365, STEP = 1, TWIN = 1.5, CORNER = 1, TIGHT = .05, GIVE = .13;   // more than 57 degrees within a few millimetres looks like a crease
 let deepest = 0, hidden = 0, ledge = 0, astray = 0, swap = 0, mixed = 0, split = 0, twin = 0;
 const FPS = 30, bad = []; let steps = 0, worst = 0, time = 0, fastest = 0, stretch = 0, give = 0;
 function check(m) {

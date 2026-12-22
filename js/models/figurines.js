@@ -28,8 +28,6 @@ const NECK = 'Open the front end and tuck it up between the two sides. It become
 
 add('Swan', '#f3efe6', p => { boat(p); const wings = flaps(p, -.24, { name: 'wing', deg: 150, pleats: 7, set: 30 });
   tuck(p, false, .62, [[60]], [TAIL]); tuck(p, true, -.34, [[100, .48], [205]], [NECK, HEAD]); p.pose(UP, 90, 0, 0); wings(); });
-add('Sea Monster', '#2f9c95', p => { boat(p); const fins = flaps(p, 0, { name: 'fin', deg: 75, pleats: 6, set: 26 });
-  tuck(p, false, .66, [[50]], [TAIL]); tuck(p, true, -.2, [[70, .5], [185]], [NECK, HEAD]); p.pose(UP, 90, 0, 0); fins(); }, { up: 'white', back: '#a9ddd2', view: [30, 18] });
 
 /* ----- the bird base: two narrow points for neck and tail, two wide ones for pleated wings ----- */
 
