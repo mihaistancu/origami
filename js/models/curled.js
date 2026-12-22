@@ -59,4 +59,23 @@ add('Magic Lamp', '#d8a531', p => { const h = canoe(p, false, () => p.fold('Fold
   curl(p, h, -.38, -1, spiral(1 - .38, .15, 32, 13), ['Open the tip of one end a little, push a small wedge in on both sides and press it flat again. The tip turns.', 'The next wedge, a little further from the tip: the handle curls.', 'One last wedge: the handle is finished.']);
   arch(p, h, .2, 1, [[0, 13], [.09, 12], [.09, 12], [.09, 11], [.09, 10]], ['Bend the other end up, with the wedges outside: the spout.', 'The next wedge: the spout rises.']);
   p.pose(UP, 90, 0, 0); }, { up: 'white' });
+// Both ends curl at the same time, from their tips to the middle
+const curls = (p, h, x0, bends, [first, next, last]) => { let x = x0; const L = bends.map(([d, th]) => [x += d, th]).reverse();
+  L.forEach(([x, th], i) => p.crimp(i ? i === L.length - 1 ? last : `${next} (${i + 1} of ${L.length}).` : first, h, [{ key: 'right', at: [x, 0], a: 0, s: 1, th }, { key: 'left', at: [-x, 0], a: 180, s: -1, th }])); };
+add('Ram', '#a9794a', p => { const h = canoe(p, false);
+  curls(p, h, .04, spiral(.96, .15, 32, 15), ['Open the tips of both ends a little, push a small wedge in on both sides and press them flat again. The tips turn.', 'The next pair, a little further from the tips: the horns curl', 'The last pair, right beside the head. The horns are finished.']);
+  p.pose(UP, 90, 0, 0); p.pose('Turn the muzzle down.', 0, 180, 0); }, { up: 'white', view: [16, 12] });
+const LEAN = ['Open the thin end a little, fold a narrow wedge on both sides, on the outside, and press it flat again.', 'The next wedge, a little further out'], even = (n, d, th) => Array.from({ length: n }, (_, i) => [i ? d : 0, th]);
+const row = n => [LEAN[0], ...Array.from({ length: n - 1 }, (_, i) => `${LEAN[1]} (${i + 2} of ${n}).`)];
+// A corner is rolled up, b wide each time, and becomes a straight band in the colour of the other side. s: 1 the top corner, -1 the lowest one
+const roll = (p, s, b, texts) => texts.forEach((text, i) => { const y = s * (1 - b * (i + 2)); p.fold(text, [-1, y], [1, y], [0, s * (1 - b * (i ? i + 1 : 0) - .01)], 9); });
+add('Santa Hat', '#b8222c', p => { const b = .13, low = 1 - 5 * b; p.start('diamond'); roll(p, -1, .085, ['Fold the lowest corner up a little.', 'Fold it over once more: the white bobble.']);
+  roll(p, 1, b, ['Fold the top corner down.', 'Fold it over: a narrow white strip.', 'Roll it over once more.', 'And a last time: the white brim.']); p.turn();
+  p.pre('Fold in half from side to side, then unfold.', [[[0, -1], [0, 1], [-.4, 0]]]).sym('Fold both long edges in to the centre crease.', [0, -1], [-Q2, Q1], [-.8, 0]).folds('Fold the two ends that stick out back over the edge of the brim.', [-1, 1].map(g => [[-1, low], [1, low], [.06 * g, low + .05], 9]));
+  p.fold('Fold it in half along the centre line.', [0, 1], [0, -1], [.05, 0]); const h = halfOf(p); p.rot('Turn it on its side.', -90);
+  arch(p, h, -.04, -1, even(15, .042, 9), row(15)); p.pose(UP, 90, 0, 0); p.pose('Stand it on its brim.', 0, 90, 0); }, { tint: 0, view: [20, 12] });
+add('Chili Pepper', '#c4261d', p => { p.start('diamond').fold('Fold the top corner down. Its green side becomes the stem.', [-1, 1 - .24], [1, 1 - .24], [0, .99]).turn();
+  p.pre('Fold in half from side to side, then unfold.', [[[0, -1], [0, 1], [-.5, 0]]]).sym('Fold both lower edges in to the centre crease.', [0, -1], [-Q2, Q1], [-.9, 0]).sym('Fold both long edges in to the centre once more.', [0, -1], [-.2, -1 + .2 / Math.tan(11.25 * rad)], [-.3, .2]);
+  p.turn(); p.fold('Fold it in half along the centre line.', [0, 1], [0, -1], [.05, .3]); const h = halfOf(p); p.rot('Turn it on its side.', -90);
+  arch(p, h, .5, -1, even(17, .078, 6), row(17)); p.pose(UP, 90, 0, 0); p.pose('Turn the stem up.', 0, -85, 0); }, { tint: 0, back: '#3f8a35', view: [16, 12] });
 export default list;
