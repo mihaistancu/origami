@@ -32,7 +32,7 @@ const inPanel = (P, x, y) => { let s = 0; for (let q = 0; q < P.length; q++) { c
 const netOf = M => { const e = 2e-3, G = .035, L = []; M.faces.forEach((f, j) => { const xs = f.poly.map(p => p[0]), ys = f.poly.map(p => p[1]); for (let x = Math.min(...xs) + .004; x < Math.max(...xs); x += G) for (let y = Math.min(...ys) + .004; y < Math.max(...ys); y += G) if (inPanel(f.poly, x, y) && inPanel(f.poly, x + e, y) && inPanel(f.poly, x, y + e)) L.push([j, f, x, y]); }); return L; };
 function* strains(M, i, net) {
   const A = M.acts(i), e = 2e-3, o = new Float64Array(7); let t0 = 0;
-  for (const [n, a] of A.entries()) { const from = t0, h = a.sheet; t0 += a.T; if (a.solve || a.cuts) continue; let most = 0, when = 0;
+  for (const [n, a] of A.entries()) { const from = t0, h = a.sheet; t0 += a.T; if (a.cuts) continue; let most = 0, when = 0;
     const L = !h ? net : net.filter(([j, f, x, y]) => !a.moving || (a.moving[j] || a.lifts.has(j)) && Math.abs(a.depth(f, x, y)) > (h.hinge && !h.c ? .004 : Math.max(1.6 * h.h, h.bend * 4)));
     for (let u = .04; u < 1; u += .04) { M.sample(i, (from + a.T * u) / A.T); a.begin(u); for (const [j, f, x, y] of L) {
       a.point(j, f, x, y, o); const p = [o[0], o[1], o[2]]; a.point(j, f, x + e, y, o); const X = [0, 1, 2].map(d => (o[d] - p[d]) / e); a.point(j, f, x, y + e, o); const Y = [0, 1, 2].map(d => (o[d] - p[d]) / e);
@@ -49,7 +49,7 @@ function inspect(M, err, from, to) {
   const X = new Crossings(M), Y = new Sides(M), net = netOf(M);
   let last = M.sample(from, 0, new Float32Array(n * 3));
   for (let i = from; i < to; i++) {
-    const s = M.steps[i], T = M.seconds(i), solved = s.solve, cut = s.motion && s.motion.type === 'cut'; time += T;
+    const s = M.steps[i], T = M.seconds(i), cut = s.motion && s.motion.type === 'cut'; time += T;
     if (!s.text) err(`step ${i + 1} has no text`);
     if (T < 1.2) err(`step ${i + 1} lasts only ${T.toFixed(1)} s`);
     for (const a of M.acts(i)) if (a.T < 1.2) err(`step ${i + 1} has a movement of only ${a.T.toFixed(1)} s`);
@@ -104,8 +104,7 @@ function inspect(M, err, from, to) {
     if (M.steps[i].kind === 'q') { const k1 = M.steps[i].k1, P = M.sample(i, 1, new Float32Array(M.corners.length * 3)); let open = 0;
       for (const e of M.edges) if (e.b) for (const c of [e.a.c0, e.a.c1]) for (const d of [e.b.c0, e.b.c1]) if (M.corners[c][1] === M.corners[d][1]) open = Math.max(open, Math.hypot(...[0, 1, 2].map(q => P[c * 3 + q] - P[d * 3 + q])) / EPS - Math.abs(M.faces[e.a.face].z[k1] - M.faces[e.b.face].z[k1]) - bend(e));
       if (open > SHUT) err(`step ${i + 1}: a crease stands open by ${open.toFixed(1)} layers`); }
-    if (solved) { const k = M._solve(i).strain; worst = Math.max(worst, k); if (!(k < .03)) err(`step ${i + 1} flexes by ${k.toFixed(3)}`); }
-    else if (!cut) for (const t of [0, .07, .13, .31, .5, .68, .81, .95, 1]) { const g = M.gap(i, t); if (!(g < 2e-3)) { err(`step ${i + 1} tears by ${g.toFixed(4)} at ${t}`); break; } }
+    if (!cut) for (const t of [0, .07, .13, .31, .5, .68, .81, .95, 1]) { const g = M.gap(i, t); if (!(g < 2e-3)) { err(`step ${i + 1} tears by ${g.toFixed(4)} at ${t}`); break; } }
     { let c = { depth: 0 }, at = 0; const K = Math.ceil(T * 12); for (let k = 0; k <= K; k++) { const x = X.at(i, k / K, .001); if (x.depth > c.depth) { c = x; at = k / K; } } deepest = Math.max(deepest, c.depth); if (c.depth > TOUCH) err(`step ${i + 1}: panels ${c.f} and ${c.g} cross by ${c.depth.toFixed(4)} at ${at.toFixed(2)}`); }
     // where whole panels turn, none may come out on the other side of a layer it lay on (inside a single fold this is checked above, layer by layer)
     if (s.kind !== 'flat' && s.kind !== 'pre') { const r = Y.step(i, Math.ceil(T * 12)); if (r) err(`step ${i + 1}: panels ${r.f} and ${r.g} change places by ${(r.depth / EPS).toFixed(1)} layers at ${r.t.toFixed(2)}`); }
@@ -121,7 +120,7 @@ function inspect(M, err, from, to) {
       if (!Number.isFinite(d)) { err(`step ${i + 1} is not finite`); break; }
       if (k === 0 && d > 1e-3) err(`jump of ${d.toFixed(4)} before step ${i + 1}`);
       if (k > 0 && d * FPS > quick) { quick = d * FPS; at = k / N; }
-      if (!solved) for (const [a, b, l] of pairs) { const x = Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]) / l - 1; if (x > long) long = x; }
+      for (const [a, b, l] of pairs) { const x = Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]) / l - 1; if (x > long) long = x; }
       last = P;
     }
     stretch = Math.max(stretch, long); fastest = Math.max(fastest, quick / size);

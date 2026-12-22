@@ -124,7 +124,7 @@ void main() {
   } else if (type < 1.5) { float c = texelFetch(uTable, ivec2(int(vTag.y + .5) * 3 + 1, face), 0).x, kind = mod(c, 10.0); wear = kind < .5 ? 0.0 : kind > 2.5 && kind < 3.5 ? .5 * vSeam : .5; if (kind > 2.5) line = lit1(c, vHem); }
   else if (type > 2.5) line = (1.0 - smoothstep(1.0, 2.1, vHem)) * step(.001, vSeam);
   paper *= (1.0 + tone * (dyed ? 1.3 : .6)) * (1.0 + .17 * clamp(fold * vSide, -1.0, .8)); if (dyed && !cut) paper = mix(paper, uBack * .8 + paper * .2, clamp(wear, 0.0, 1.0) * .16);
-  for (int k = 0; k < uInkCount; k++) if (uInkColor[k].w > 0.01 && uInk[k].w * vSide > 0.0 && type < .5) { vec2 e = vSheet - uInk[k].xy, q = vec2(dot(e, uInkAxis[k].xy), dot(e, uInkAxis[k].zw)) / (vec2(uInk[k].z, abs(uInk[k].w)) * uInkColor[k].w); float l = length(q); paper = mix(paper, uInkColor[k].rgb, 1.0 - smoothstep(1.0 - fwidth(l), 1.0 + fwidth(l) * .2, l)); }
+  for (int k = 0; k < uInkCount; k++) if (uInkColor[k].w > 0.01 && uInk[k].w * vSide > 0.0 && type < .5) { vec2 e = vSheet - uInk[k].xy, q = vec2(dot(e, uInkAxis[k].xy), dot(e, uInkAxis[k].zw)) / (vec2(uInk[k].z, abs(uInk[k].w)) * uInkColor[k].w); float l = uInk[k].z < 0.0 ? max(abs(q.x), abs(q.y)) : length(q); paper = mix(paper, uInkColor[k].rgb, 1.0 - smoothstep(1.0 - fwidth(l), 1.0 + fwidth(l) * .2, l)); }
   if (dot(N, V) < .02) N = normalize(N + V * (.02 - dot(N, V)));
   vec3 G = cut ? N : normalize(vN), shine = vec3(0.0), before = normalize(uWasEye - vP); float nv = max(dot(N, V), .02), sheen = 0.0, through = 0.0; mat3 back = transpose(uWasLook) * uLook;
   vec2 all = vec2(.02), got = vec2(.02);                  // how much of the window and of the dome can be seen from here

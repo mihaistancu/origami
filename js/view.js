@@ -54,8 +54,7 @@ export class View {
     const { story } = this, [p, j] = story.where[i], M = story.parts[p], A = M.acts(j), F = M.faces, n = F.length, now = M.now, N = 16, times = [0]; let t0 = 0;
     for (const a of A) { for (let k = 1; k <= N; k++) times.push((t0 + a.T * k / N) / A.T); t0 += a.T; } times[times.length - 1] = 1;
     const mid = d => F.map(f => f.poly.reduce((s, q) => s + q[d], 0) / f.poly.length), set = { n, f: F.map((_, k) => k), x: mid(0), y: mid(1) }, s = [0]; let was = null;
-    if (A.some(a => a.solve)) times.forEach((t, k) => { s[k] = t * t * (3 - 2 * t); });
-    else times.forEach((t, k) => { const P = M.eval(j, Math.max(1e-6, Math.min(1 - 1e-6, t)), set, new Float32Array(n * 3), new Float32Array(n * 3)); let d = 0; if (was) for (let q = 0; q < P.length; q += 3) d += Math.hypot(P[q] - was[q], P[q + 1] - was[q + 1], P[q + 2] - was[q + 2]); s[k] = (s[k - 1] || 0) + d; was = P; });
+    times.forEach((t, k) => { const P = M.eval(j, Math.max(1e-6, Math.min(1 - 1e-6, t)), set, new Float32Array(n * 3), new Float32Array(n * 3)); let d = 0; if (was) for (let q = 0; q < P.length; q += 3) d += Math.hypot(P[q] - was[q], P[q + 1] - was[q + 1], P[q + 2] - was[q + 2]); s[k] = (s[k - 1] || 0) + d; was = P; });
     M.now = now; const all = s[s.length - 1] || 1; s.forEach((x, k) => { s[k] = x / all; });
     // a smooth curve through these points that never runs backwards
     const m = s.slice(1).map((x, k) => (x - s[k]) / (times[k + 1] - times[k])), v = s.map((_, k) => k && k < m.length ? m[k - 1] * m[k] > 0 ? 2 * m[k - 1] * m[k] / (m[k - 1] + m[k]) : 0 : 0);

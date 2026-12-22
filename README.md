@@ -2,7 +2,7 @@
 
 **Open it: https://mihaistancu.github.io/origami/**
 
-A web app that shows how 15 origami figures are folded, one step at a time, in 3D. Ten of them were designed for this app and take 44 to 81 folds. Every one is folded from one whole square, without cutting.
+A web app that shows how 20 origami figures are folded, one step at a time, in 3D. Fifteen of them were designed for this app and take 34 to 81 folds. Every one is folded from one whole square, without cutting.
 
 - Turn the piece and zoom at any moment, including halfway through a fold. The light stays with you, so every side you turn towards you is lit
 - Step forwards or backwards, play the whole sequence, or drag the slider to any point
@@ -35,6 +35,7 @@ The number of folds is in brackets.
 
 | Group | Models |
 | --- | --- |
+| Solids | House (42), Treasure Chest (41), Viking Longship (38), Camper Van (44), Wing Chair (34) |
 | Inventions | Swan (44), Hummingbird (51), Peacock (61) |
 | Frog base | Frog (81), Flamingo (64), Ostrich (64), Stag Beetle (66), Scorpion (71), Octopus (78), Moon Rocket (70) |
 | Figures | Crane (27), Flapping Bird (27), Standing Crane (27), Dragon (43), Phoenix (43) |
@@ -61,6 +62,17 @@ Press **Videos** in the library. `catalog.json` lists 692 videos: 361 easy, 231 
 - Some videos use several sheets, or show a finished model without teaching it. These are marked.
 - Subjects that have a figure in this app lead to it. The figure is not always the design from the video: works by living designers are linked, not copied.
 - The preview pictures come from YouTube. They are loaded only when the list is open.
+
+## How the solids are built
+
+These five are hollow and stand on a table. Each has 30 to 34 steps.
+
+- First the square is prepared flat: its edges are folded in, the lines of the walls are creased, and windows, wheels or shields are drawn on the outside.
+- Then two strips are stood up beside the floor, and the walls and roofs are raised between them. At every bend the strips give way in their own plane: a corner folds into an ear or a small pleat, which disappears behind the end of the solid. The paper around such a corner is a closed ring of stiff panels, and `js/engine.js` works out how all its hinges have to turn together, so that nothing stretches or tears.
+- House and Camper Van close completely. The Treasure Chest keeps its lid open. On the Wing Chair the corners go to the outside and become the wings and the fronts of the armrests, and one long flap forms front, seat and backrest.
+- The Viking Longship starts from a kite shape. Its head and stern are points turned inside out, and the hull opens in the last step along twelve hinges at once.
+
+Before the folding steps of a figure like this were written, its depth was measured, and whether its centre of gravity lies well inside the area it stands on. Ideas that came out flat or fell over were dropped.
 
 ## How the inventions are built
 

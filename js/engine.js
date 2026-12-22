@@ -109,7 +109,7 @@ const PAPERS = {
   square: [[-1, -1], [1, -1], [1, 1], [-1, 1]],
   diamond: [[0, -1], [1, 0], [0, 1], [-1, 0]],
 };
-export const MARKS = 16;   // so many eyes, buttons and dots can be drawn on one figure
+export const MARKS = 32;   // so many eyes, buttons and dots can be drawn on one figure
 export const rect = (w, h) => [[-w, -h], [w, -h], [w, h], [-w, h]];
 
 /* ---------- builder: the vocabulary models are written in ---------- */
@@ -422,28 +422,34 @@ export class Paper {
     const pick = t => this.order.filter(g => kind.has(g) && kind.get(g)[0] === t); this.order = [...this.order.filter(g => !kind.has(g)), ...pick('b'), ...pick('e'), ...pick('a')]; this._layers();
     return this._step(text, { kind: 'rigid', k0, k1: this.k, motion: { type: 'rabbit', id, list } });
   }
-  // Rotate flaps out of the plane. Items: {a,b,m,n,back,deg} or {a,b,where(x,y),deg}; outermost first.
+  // Rotate flaps out of the plane. Items: {a,b,m,n,back,deg} or {a,b,where(x,y),deg}; outermost first. With where, m tells on which side of a-b the
+  // flap begins, for one that reaches back over its own line.
   // Positive degrees swing the flap away from the stack it lies on.
-  lift(text, items, solve = false) {
+  // solve: the panels form a closed ring, like the corner of a box. Items marked free follow the others, so that no edge comes apart.
+  // An item { on: name, deg } turns an earlier one, called name, further.
+  // place(S) moves panels up or down between the others: S.span(where) gives the lowest and highest layer, S.move(where, n) moves them n layers,
+  // S.rest(where) lays them down on whatever lies there.
+  lift(text, items, solve = false, place = null) {
     const l0 = this.lifts.map(l => ({ ...l })), k0 = this.k;
     for (const f of this.faces) { f.M.push(f.M[k0]); f.z.push(f.z[k0]); }
     this.k++;
+    const set = where => this.faces.filter(f => where(...cen(f.poly), ...ap(this._M(f), cen(f.poly))));   // on the sheet, and where it lies now
     for (const it of items) {
+      if (it.on) { const l = this.lifts.find(l => l.name === it.on); l.ang += it.deg * DEG; l.free = !!it.free; continue; }
       let s, sg = it.back ? -1 : 1, { a, b } = it;
       if (it.where) {
-        const set = new Set(this.faces.filter(f => it.where(...cen(f.poly))));
-        const f0 = [...set][0]; if (!f0) throw Error('lift selects nothing');
-        if (sdist(a, b, ap(this._M(f0), cen(f0.poly))) < 0) [a, b] = [b, a];
-        s = { set, a, b };
-        if (it.layer) for (const f of set) f.z[this.k] += it.layer;
+        const own = new Set(set(it.where)), f0 = [...own].sort((f, g) => Math.abs(sdist(a, b, ap(this._M(g), cen(g.poly)))) - Math.abs(sdist(a, b, ap(this._M(f), cen(f.poly)))))[0]; if (!f0) throw Error('lift selects nothing');
+        if (sdist(a, b, it.m || ap(this._M(f0), cen(f0.poly))) < 0) [a, b] = [b, a];
+        s = { set: own, a, b };
       } else s = this._select(a, b, it.m, it.n, it);
       const id = ++this.nid, L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
       for (const f of s.set) f.tags.add(id);
       const pivot = 0;
-      this.lifts.push({ id, sg, k0, own: !it.where, o: [s.a[0], s.a[1], pivot], d: [(s.b[0] - s.a[0]) / L, (s.b[1] - s.a[1]) / L, 0], ang: sg * it.deg * DEG, bend: it.bend || 0 });
+      this.lifts.push({ id, sg, k0, own: !it.where, o: [s.a[0], s.a[1], pivot], d: [(s.b[0] - s.a[0]) / L, (s.b[1] - s.a[1]) / L, 0], ang: sg * it.deg * DEG, bend: it.bend || 0, free: !!it.free, name: it.name });
     }
+    if (place) place(layers(this.faces, this.k, this.lifts));
     this.flatUp = true;
-    return this._step(text, { kind: 'q', k0, k1: this.k, l0, l1: this.lifts.map(l => ({ ...l })), p0: this.pose_, p1: this.pose_, solve });
+    return this._step(text, { kind: 'q', k0, k1: this.k, l0, l1: this.lifts.map(l => ({ ...l })), p0: this.pose_, p1: this.pose_, solve, place });
   }
   // Stand the finished model up (degrees about x, then y, then z).
   pose(text, rx = 0, ry = 0, rz = 0) {
@@ -452,13 +458,13 @@ export class Paper {
     this.flatUp = true;
     return this._step(text, { kind: 'q', k0: this.k, k1: this.k, l0: this.lifts.map(l => ({ ...l })), l1: this.lifts.map(l => ({ ...l })), p0, p1: this.pose_ });
   }
-  // Eyes and noses: [x, y, rx, ry?, colour?, back?] on the top layer at that point.
+  // Eyes, noses and windows: [x, y, rx, ry?, colour?, { back, box }?] on the top layer at that point, round or, with box, square.
   draw(text, list) {
     const i = this.steps.length;
-    for (const [x, y, rx, ry = rx, color = '#1d2430', back = false] of list) {
+    for (const [x, y, rx, ry = rx, color = '#1d2430', { back = false, box = false } = {}] of list) {
       const st = this._at([x, y]), f = back ? st[st.length - 1] : st[0]; if (!f) throw Error('nothing to draw on at ' + [x, y]);
       const M = this._M(f), p = inv(M, [x, y]), up = M[0] * M[3] - M[1] * M[2] > 0;
-      this.marks.push({ face: f, p, ux: [M[0], M[1]], uy: [M[2], M[3]], rx, ry, color, step: i, side: (up ? 1 : -1) * (back ? -1 : 1) });
+      this.marks.push({ face: f, p, ux: [M[0], M[1]], uy: [M[2], M[3]], rx: box ? -rx : rx, ry, color, step: i, side: (up ? 1 : -1) * (back ? -1 : 1) });
     }
     if (this.marks.length > MARKS) throw Error(`more than ${MARKS} marks`);
     return this._step(text, { kind: 'hold', k0: this.k, k1: this.k });
@@ -484,6 +490,25 @@ export class Story {
   seconds(i) { const [p, j] = this.where[i]; return this.parts[p].seconds(j); }
   prepare(i, ms) { const [p, j] = this.where[i]; return this.parts[p].prepare(j, ms); }
 }
+
+// For lifted panels: which layers they lie on, and how to move them to others.
+const layers = (faces, k, lifts) => {
+  const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit3 = a => { const l = Math.hypot(...a); return a.map(x => x / l); }, turned = (v, d, w) => { const c = Math.cos(w), q = Math.sin(w), x = cross3(d, v), h = dot3(d, v) * (1 - c); return [v[0] * c + x[0] * q + d[0] * h, v[1] * c + x[1] * q + d[1] * h, v[2] * c + x[2] * q + d[2] * h]; };
+  const on = where => faces.filter(f => { const c = cen(f.poly); return where(...c, ...ap(f.M[k], c)); });
+  // where a panel stands once every hinge has turned: its corners and its upper side
+  const spots = new Map(), spot = f => { if (!spots.has(f)) { let P = f.poly.map(p => [...ap(f.M[k], p), 0]), n = [0, 0, 1]; for (const l of [...lifts].reverse()) if (f.tags.has(l.id)) { P = P.map(p => add3(l.o, turned(sub3(p, l.o), l.d, l.ang))); n = turned(n, l.d, l.ang); } spots.set(f, { P, n }); } return spots.get(f); };
+  return {
+    span: where => { const z = on(where).map(f => f.z[k]); return [Math.min(...z), Math.max(...z)]; }, move: (where, n) => { for (const f of on(where)) f.z[k] += n; },
+    // Lays these panels down on all others that lie in the same place, except those of not, which come later. over: they lie face down.
+    rest: (where, over = false, not = () => false) => {
+      const own = on(where), late = new Set([...own, ...on(not)]), s = over ? -1 : 1; let t = -Infinity;
+      for (const f of own) { const { P, n } = spot(f), u = unit3(sub3(P[1], P[0])), v = cross3(n, u), flat = Q => Q.map(q => [dot3(sub3(q, P[0]), u), dot3(sub3(q, P[0]), v)]), own2 = flat(P);
+        for (const g of faces) { if (late.has(g)) continue; const G = spot(g), side = dot3(G.n, n); if (Math.abs(side) < .999 || G.P.some(q => Math.abs(dot3(sub3(q, P[0]), n)) > 1e-3) || !polysOverlap(own2, flat(G.P))) continue; t = Math.max(t, s * side * g.z[k] + 1 - s * f.z[k]); } }
+      if (t === -Infinity) t = 1 - Math.min(...own.map(f => s * f.z[k])); for (const f of own) f.z[k] += s * Math.round(t * 2) / 2;
+    },
+  };
+};
 
 class Model {
   constructor(p, def, cuts = []) {                // cuts: along these lines the sheet is no longer in one piece
@@ -534,7 +559,7 @@ class Model {
   _level(stack) {
     const F = this.faces, n = F.length, old = F.map(f => f.z.slice()), at = new Map(F.map((f, i) => [f, i]));
     for (let k = 0; k < F[0].z.length; k++) {
-      const S = stack[k]; if (!S) { if (k) F.forEach((f, i) => { f.z[k] = f.z[k - 1] + old[i][k] - old[i][k - 1]; }); continue; }
+      const S = stack[k]; if (!S) { const s = this.steps.find(s => s.place && s.k1 === k); if (k) F.forEach((f, i) => { f.z[k] = f.z[k - 1] + (s ? 0 : old[i][k] - old[i][k - 1]); }); if (s) s.place(layers(F, k, s.l1)); continue; }
       const ord = S.order.map(f => at.get(f)), pts = F.map(f => f.poly.map(p => ap(f.M[k], p))), below = ord.map((i, x) => ord.slice(0, x).filter(j => polysOverlap(pts[i], pts[j])));
       const root = F.map((_, i) => i), find = i => root[i] === i ? i : (root[i] = find(root[i]));
       for (const e of this.edges) if (e.b && F[e.a.face].M[k].every((x, j) => Math.abs(x - F[e.b.face].M[k][j]) < 1e-6)) root[find(e.a.face)] = find(e.b.face);
@@ -645,17 +670,17 @@ class Model {
   _q(s, t, f, p, z = 1) {
     const u = s.flap && s.flap.get(f), turned = u ? smooth(Math.min(1, Math.abs((s.l0[u.j] ? s.l0[u.j].ang : 0) * (1 - t) + u.l.ang * t) / .4)) : 0, zk = f.z[s.k0] + (f.z[s.k1] - f.z[s.k0]) * t;
     let h0 = u ? zk + (u.za + (u.zb - u.za) * t - zk) * turned : zk; if (z && !this.raw && s.pinch && s.pinch.length) h0 = this._drawn(s, t, f, p, u ? u.j : -1, h0);
-    let v = this._flat(f, p, s.k0, z * h0); const at = v;
+    let v = this._flat(f, p, s.k0, z * h0); const at = v, way = s.solve && t > 0 && t < 1 ? this.trial || this._way(s, t) : null;
     for (let j = s.l1.length - 1; j >= 0; j--) if (f.tags.has(s.l1[j].id)) {
-      const l = s.l1[j], a0 = s.l0[j] ? s.l0[j].ang : 0, go = l.ang - a0;
+      const l = s.l1[j], a0 = s.l0[j] ? s.l0[j].ang : 0, go = l.ang - a0, ang = way ? way[j] : a0 + go * t;
       if (go && t > 0 && t < 1 && s.curl && !s.solve) {
         const nx = -l.d[1], ny = l.d[0], d = (v[0] - l.o[0]) * nx + (v[1] - l.o[1]) * ny, k = Math.sign(go) * 0.55 * Math.sin(Math.PI * t);
         if (d > 1e-6) { const c = Math.cos(k * d), e = Math.sin(k * d), x = e / k - v[2] * e - d; v = [v[0] + nx * x, v[1] + ny * x, (1 - c) / k + v[2] * c]; }
       }
       if (u && j === u.j && !this.thin) {
         const h = u.own + (l.o[2] - u.own) * turned, d = Math.max(0, Math.min(1, ((at[1] - l.o[1]) * l.d[0] - (at[0] - l.o[0]) * l.d[1]) / (u.len * .5)));
-        v = l.bend ? bendAbout(v, [l.o[0], l.o[1], h], l.d, a0 + go * t, l.bend) : rotAbout(v, [l.o[0], l.o[1], h], l.d, a0 + go * t); v[2] += (u.own - h) * (1 - smooth(d));
-      } else v = l.bend ? bendAbout(v, this.thin ? [l.o[0], l.o[1], 0] : l.o, l.d, a0 + go * t, l.bend) : rotAbout(v, this.thin ? [l.o[0], l.o[1], 0] : l.o, l.d, a0 + go * t);
+        v = l.bend ? bendAbout(v, [l.o[0], l.o[1], h], l.d, ang, l.bend) : rotAbout(v, [l.o[0], l.o[1], h], l.d, ang); v[2] += (u.own - h) * (1 - smooth(d));
+      } else v = l.bend ? bendAbout(v, this.thin ? [l.o[0], l.o[1], 0] : l.o, l.d, ang, l.bend) : rotAbout(v, this.thin ? [l.o[0], l.o[1], 0] : l.o, l.d, ang);
     }
     return qrot(s.p0 === s.p1 ? s.p0 : qslerp(s.p0, s.p1, t), v);
   }
@@ -669,16 +694,6 @@ class Model {
     const { f: F, x: X, y: Y, n } = set, faces = this.faces; let act = null, u = 0; this.raw = !!set.raw;   // raw: without the drawing together at lifted lines, which the drawing adds itself
     if (t > 0 && t < 1) { const A = this.acts(i); let w = t * A.T, j = 0; while (j < A.length - 1 && w > A[j].T) w -= A[j++].T; act = A[j]; u = Math.min(1, w / act.T); this.now = { act, u }; } else this.now = null;
     if (t >= 1 && this.steps[i].motion && this.steps[i].motion.type === 'cut') { act = this.acts(i)[0]; u = 1; }   // what was cut off has been taken away
-    if (act && act.solve) { // moving corners come from the solver; everything else follows its facet
-      const P = this._keys(i, act.ease(u)), C = this.corners.length;
-      for (let k = 0; k < n; k++) for (let d = 0; d < 3; d++) {
-        lay[k * 3 + d] = 0;
-        if (k < C) { out[k * 3 + d] = P[k * 3 + d]; continue; }
-        const g = set.fan, a = g[k * 5], b = g[k * 5 + 1], f = faces[F[k]]; let c = 0; for (let q = f.start; q < f.start + f.v.length; q++) c += P[q * 3 + d] / f.v.length;
-        out[k * 3 + d] = P[a * 3 + d] * g[k * 5 + 2] + P[b * 3 + d] * g[k * 5 + 3] + c * g[k * 5 + 4];
-      }
-      return out;
-    }
     if (act) { act.begin(u); const o = [0, 0, 0, 0, 0, 0, 0]; for (let k = 0; k < n; k++) { act.point(F[k], faces[F[k]], X[k], Y[k], o); for (let d = 0; d < 3; d++) { const l = this.thin ? 0 : o[d + 3]; out[k * 3 + d] = o[d] + l; lay[k * 3 + d] = l; } if (!this.thin) lay[k * 3 + 2] -= o[6]; } return out; }
     const st = t <= 0 ? i - 1 : i;
     for (let k = 0; k < n; k++) {
@@ -703,15 +718,10 @@ class Model {
   prepare(i, ms = 4) {
     const end = performance.now() + ms;
     for (const a of this.acts(i)) while (a.sheet && !a.sheet.done) { a.gen = a.gen || a.sheet.run(); a.gen.next(); if (performance.now() > end) return false; }
-    if (this.acts(i).some(a => a.solve) && !this.steps[i].keys) this._solve(i);
+    if (this.steps[i].solve) this._way(this.steps[i], .5);
     return true;
   }
   sample(i, t, out = new Float32Array(this.corners.length * 3)) { return this.eval(i, t, this.cset, out, this.clay); }
-  _keys(i, t) {
-    const s = this.steps[i], out = this.a_, K = s.keys || this._solve(i), n = K.frames.length - 1, j = Math.min(n - 1, Math.floor(t * n)), u = t * n - j, F = K.frames[j], G = K.frames[j + 1];
-    for (let c = 0; c < this.corners.length; c++) { const v = this.corners[c][1] * 3; for (let d = 0; d < 3; d++) out[c * 3 + d] = F[v + d] + (G[v + d] - F[v + d]) * u + K.oa[c * 3 + d] * (1 - t) + K.ob[c * 3 + d] * t; }
-    return out;
-  }
   // ignoring layer thickness, how far apart do facets pull at shared corners?
   gap(i, t) {
     this.thin = true; const P = this.sample(i, t), seen = new Map(); let g = 0; this.thin = false;
@@ -721,35 +731,32 @@ class Model {
     });
     return g;
   }
-  // Box corners flex a little while the walls go up: keep every length, stay close to the plain rotation.
-  _solve(i) {
-    const s = this.steps[i], N = this.V.length, C = this.corners, K = 48;
-    const weld = P => { const o = new Float64Array(N * 3), n = new Uint16Array(N); C.forEach(([, v], c) => { n[v]++; for (let d = 0; d < 3; d++) o[v * 3 + d] += P[c * 3 + d]; }); return o.map((x, k) => x / n[(k / 3) | 0]); };
-    const at = t => { const P = new Float64Array(C.length * 3); C.forEach(([f, v], c) => P.set(this._q(s, t, this.faces[f], this.V[v]), c * 3)); return P; };
-    const PA = at(0), PB = at(1), A = weld(PA), B = weld(PB);
-    const oa = PA.map((x, k) => x - A[C[(k / 3) | 0][1] * 3 + k % 3]), ob = PB.map((x, k) => x - B[C[(k / 3) | 0][1] * 3 + k % 3]);
-    const seen = new Set(), cons = [], frames = [A]; let worst = 0;
-    for (const f of this.faces) for (let a = 0; a < f.v.length; a++) for (let b = a + 1; b < f.v.length; b++) {
-      const u = Math.min(f.v[a], f.v[b]), v = Math.max(f.v[a], f.v[b]), key = u * 65536 + v;
-      if (seen.has(key)) continue; seen.add(key);
-      cons.push([u, v, Math.hypot(this.V[u][0] - this.V[v][0], this.V[u][1] - this.V[v][1])]);
-    }
-    for (let k = 1; k < K; k++) {
-      const g = weld(at(k / K)), x = g.slice();
-      for (let it = 0; it < 600; it++) {
-        let off = 0;
-        if (it < 40) for (let j = 0; j < x.length; j++) x[j] += (g[j] - x[j]) * 0.04;
-        for (const [u, v, L] of cons) {
-          const a = u * 3, b = v * 3, dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], l = Math.hypot(dx, dy, dz) || 1e-9, e = (l - L) / l / 2; off = Math.max(off, Math.abs(l - L));
-          x[a] += dx * e; x[a + 1] += dy * e; x[a + 2] += dz * e; x[b] -= dx * e; x[b + 1] -= dy * e; x[b + 2] -= dz * e;
+  // The angles of all hinges of a closed ring at time t. The hinges that lead turn evenly; for the others the angles are found at which
+  // every edge stays joined and every panel stays flat and stiff.
+  _way(s, t) {
+    const K = 96, n = s.l1.length;
+    if (!s.way) {
+      const from = j => s.l0[j] ? s.l0[j].ang : 0, plain = t => s.l1.map((l, j) => from(j) + (l.ang - from(j)) * t), free = s.l1.map((l, j) => j).filter(j => s.l1[j].free && s.l1[j].ang !== from(j)), W = [plain(0)], thin = this.thin, m = free.length;
+      const at = new Map(); this.corners.forEach(([f, v]) => { if (!at.has(v)) at.set(v, []); const key = s.l1.map(l => this.faces[f].tags.has(l.id) ? 1 : 0).join(''), L = at.get(v); if (!L.some(q => q.key === key)) L.push({ f: this.faces[f], key }); });
+      const pts = [...at].filter(([, L]) => L.length > 1).map(([v, L]) => [this.V[v], L.map(q => q.f)]);
+      const off = (w, t) => { this.trial = w; const r = []; for (const [p, L] of pts) { const Q = L.map(f => this._q(s, t, f, p, 0)); for (let k = 1; k < Q.length; k++) for (let d = 0; d < 3; d++) r.push(Q[k][d] - Q[0][d]); } this.trial = null; return r; };
+      this.thin = true; s.apart = 0;
+      for (let k = 1; k < K; k++) {
+        const x = k / K, t = x * x * (3 - 2 * x), w = plain(t), a = W[k - 1], b = W[k - 2]; for (const j of free) if (k > 3) w[j] = 2 * a[j] - b[j]; else if (k > 1) w[j] = from(j) + (a[j] - from(j)) * k / (k - 1);   // the samples lie closer together at both ends, where the free hinges turn fastest
+        let r = off(w, t), e = r.reduce((x, q) => x + q * q, 0), damp = 1e-6;
+        for (let it = 0; it < 40 && e > 1e-20; it++) {
+          const J = free.map(j => { const x = w.slice(), h = 1e-6; x[j] += h; return off(x, t).map((q, i) => (q - r[i]) / h); }), H = J.map((u, i) => [...J.map((v, j) => u.reduce((x, q, c) => x + q * v[c], 0) + (i === j ? damp : 0)), -u.reduce((x, q, c) => x + q * r[c], 0)]);
+          for (let i = 0; i < m; i++) { let q = i; for (let c = i; c < m; c++) if (Math.abs(H[c][i]) > Math.abs(H[q][i])) q = c; [H[i], H[q]] = [H[q], H[i]]; for (let c = 0; c < m; c++) if (c !== i) { const g = H[c][i] / H[i][i]; for (let d = i; d <= m; d++) H[c][d] -= g * H[i][d]; } }
+          const x = w.slice(); free.forEach((j, i) => { x[j] += Math.max(-.3, Math.min(.3, H[i][m] / H[i][i])); }); const r1 = off(x, t), e1 = r1.reduce((x, q) => x + q * q, 0);
+          if (e1 < e) { const done = e - e1 < 1e-24; free.forEach(j => { w[j] = x[j]; }); r = r1; e = e1; damp = Math.max(1e-12, damp / 10); if (done) break; } else { damp *= 30; if (damp > 1e3) break; }
         }
-        if (it > 60 && off < 0.002) break;
+        s.apart = Math.max(s.apart, ...r.map(Math.abs)); W.push(w);
       }
-      for (const [u, v, L] of cons) worst = Math.max(worst, Math.abs(Math.hypot(x[u * 3] - x[v * 3], x[u * 3 + 1] - x[v * 3 + 1], x[u * 3 + 2] - x[v * 3 + 2]) - L));
-      frames.push(x);
+      W.push(plain(1)); this.thin = thin; s.way = W;
     }
-    frames.push(B);
-    return (s.keys = { frames, oa, ob, strain: worst });
+    const x = (.5 - Math.sin(Math.asin(1 - 2 * t) / 3)) * K, k = Math.min(K - 1, Math.floor(x)), u = x - k, W = s.way, out = new Array(n);
+    for (let j = 0; j < n; j++) { const b = W[k][j], c = W[k + 1][j], a = k ? W[k - 1][j] : 2 * b - c, d = k + 2 <= K ? W[k + 2][j] : 2 * c - b; out[j] = b + u * ((c - a) / 2 + u * (a - 2.5 * b + 2 * c - d / 2 + u * (1.5 * (b - c) + (d - a) / 2))); }
+    return out;
   }
   // resting bounding boxes, used to frame the camera
   _bounds() {

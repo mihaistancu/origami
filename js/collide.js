@@ -14,12 +14,14 @@ const inner = (P, p) => { let s = 0, m = 1e9; for (let i = 0; i < P.length; i++)
 const GRAIN = .003;   // a crossing between small triangles is known to about this length
 export function stacking(M, k) {
   const F = M.faces, P = F.map(f => f.poly.map(p => ap(f.M[k], p))), z = F.map(f => f.z[k]), bad = [], E = [];
+  // panels turned out of the plane by different hinges no longer lie in one stack
+  const turned = M.steps.filter(s => s.kind === 'q' && s.k1 <= k).flatMap(s => s.l1.map(l => l.id)), part = F.map(f => turned.filter(id => f.tags.has(id)).join());
   const up = F.map(f => f.M[k][0] * f.M[k][3] - f.M[k][1] * f.M[k][2] > 0);
-  for (const e of M.edges) if (e.b) {
+  for (const e of M.edges) if (e.b && part[e.a.face] === part[e.b.face]) {
     const A = e.a.face, B = e.b.face, a = ap(F[A].M[k], M.V[M.corners[e.a.c0][1]]), b = ap(F[A].M[k], M.V[M.corners[e.a.c1][1]]); if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-3) continue;
     const n = [-(b[1] - a[1]), b[0] - a[0]], l = Math.hypot(...n); E.push({ A, B, a, b, n: [n[0] / l, n[1] / l], folded: up[A] !== up[B] });
   }
-  for (const e of E) for (let g = 0; g < F.length; g++) if (g !== e.A && g !== e.B) for (const s of [.2, .5, .8]) {
+  for (const e of E) for (let g = 0; g < F.length; g++) if (g !== e.A && g !== e.B && part[g] === part[e.A]) for (const s of [.2, .5, .8]) {
     const p = [e.a[0] + (e.b[0] - e.a[0]) * s, e.a[1] + (e.b[1] - e.a[1]) * s], r = 2e-3; if (inner(P[g], p) < r) continue;
     const lo = Math.min(z[e.A], z[e.B]), hi = Math.max(z[e.A], z[e.B]);
     if (z[g] > lo && z[g] < hi) { bad.push({ type: e.folded ? 'layer through crease' : 'layer through sheet', f: [e.A, e.B, g], p }); break; }
@@ -62,14 +64,13 @@ export class Crossings {
     this.rim = new Uint8Array(f.length); for (const Q of this.facets) for (const t of Q.tris) for (let j = 0; j < 3; j++) if (t[3 + j]) this.rim[t[j]] = this.rim[t[(j + 1) % 3]] = 1;
     const N = f.length, fan = new Array(N * 5).fill(0); for (let j = 0; j < hubs.length; j += 2) { const o = hubs[j] * 5; fan[o] = hubs[j + 1]; fan[o + 1] = hubs[j + 1] + 1; fan[o + 4] = 1; }
     this.set = { n: N, f: Int32Array.from(f), x: Float64Array.from(x), y: Float64Array.from(y), fan };
-    if (M.steps.some(s => s.solve)) for (const Q of this.facets) { Q.pts = Q.ring; Q.tris = Q.ring.slice(1, -1).map((_, j) => [Q.ring[0], Q.ring[j + 1], Q.ring[j + 2], j === 0, true, j === Q.ring.length - 3]); this.set.n = M.corners.length; }
     this.P = new Float32Array(N * 3); this.L = new Float32Array(N * 3);
   }
   // deepest crossing at time t of step i: { depth, f, g, at } (depth 0 when there is none)
   at(i, t, tol = 0) {
     this.M.eval(i, t, this.set, this.P, this.L); const r = this.scan(tol);
     // in a tight bend, coarse triangles of neighbouring layers cut each other's corners: measure such a contact on a fine mesh
-    if (r.depth < NEARLY || this.size !== FINE || this.M.steps[i].solve) return r;
+    if (r.depth < NEARLY || this.size !== FINE) return r;
     this.fine = this.fine || new Crossings(this.M, FINEST); return this.fine.at(i, t, tol);
   }
   scan(tol = 0, all = null) {

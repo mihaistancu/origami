@@ -17,8 +17,10 @@ function seen(P, M, move, side, sg) {
 }
 for (const m of MODELS) { if (only.length && !only.includes(m.id)) continue; const S = new Story(m), V = new View(S); let least = 1, where = 0;
   for (let i = 0; i < S.n; i++) { const s = S.steps[i]; if (turns(s) || s.kind === 'hold') continue; const [p, j] = S.where[i], M = S.parts[p], A = M.acts(j); let t0 = 0;
-    const groups = s.kind === 'q' ? s.l1.filter((l, k) => !s.l0[k] || s.l0[k].ang !== l.ang).map(l => l.id) : null;
-    const jobs = groups ? groups.map(id => [0, 1, M.faces.map(f => f.tags.has(id))]) : A.map((a, q) => { const w = [t0 / A.T, (t0 + a.T) / A.T]; t0 += a.T; const id = s.kind === 'pre' ? s.inner[q >> 1].move.id : s.kind === 'flat' ? s.moves[q].id : s.kind === 'keys' ? s.parts[q].id : null; return [...w, M.faces.map(f => id ? f.tags.has(id) : f.M[s.k1].some((x, k) => Math.abs(x - f.M[s.k0][k]) > 1e-6))]; });
+    const groups = s.kind === 'q' ? s.l1.filter((l, k) => !s.l0[k] || s.l0[k].ang !== l.ang) : null;
+    // what turns about one and the same line is moved by one hand
+    const line = l => { const s = l.d[0] < -1e-6 || Math.abs(l.d[0]) < 1e-6 && l.d[1] < 0 ? -1 : 1; return [l.d[0] * s, l.d[1] * s, (l.o[0] * l.d[1] - l.o[1] * l.d[0]) * s].map(x => Math.round(x * 1e3) + 0).join(); }, hands = groups && [...new Set(groups.map(line))].map(k => groups.filter(l => line(l) === k).map(l => l.id));
+    const jobs = hands ? hands.map(ids => [0, 1, M.faces.map(f => ids.some(id => f.tags.has(id)))]) : A.map((a, q) => { const w = [t0 / A.T, (t0 + a.T) / A.T]; t0 += a.T; const id = s.kind === 'pre' ? s.inner[q >> 1].move.id : s.kind === 'flat' ? s.moves[q].id : s.kind === 'keys' ? s.parts[q].id : null; return [...w, M.faces.map(f => id ? f.tags.has(id) : f.M[s.k1].some((x, k) => Math.abs(x - f.M[s.k0][k]) > 1e-6))]; });
     jobs.forEach(([a, b, mv], q) => { let F = 0, B = 0; for (let k = 0; k <= 10; k++) { const t = Math.max(1e-6, Math.min(1 - 1e-6, a + (b - a) * (.001 + .998 * k / 10))), P = M.sample(j, t), side = V.at(i + t).side; F += seen(P, M, mv, side, 1); B += seen(P, M, mv, side, -1); }
       const r = F / (F + B || 1); if (r < least) { least = r; where = i + 1; } if (r < LEAST) { bad++; console.log(`${m.name}: step ${i + 1}, movement ${q + 1}: only ${(r * 100).toFixed(0)}% of what one sees of the moving paper is on the viewer's side`); } }); }
   console.log(`${m.name}: of the moving paper that can be seen at all, at least ${(least * 100).toFixed(0)}% is seen from the viewer's side (step ${where})`); }

@@ -31,11 +31,11 @@ export function buildActs(M, i) {
   else if (s.kind === 'rigid') add({ petal, squash, frog, rabbit, collapse, gather, cut }[s.motion.type](M, s));
   else if (s.kind === 'q') {
     const turn = s.p0 !== s.p1; let e = 0;
-    s.curl = M.faces.every(f => s.l1.filter(l => f.tags.has(l.id)).length < 2);   // panels hinged to other panels stay straight
+    s.curl = s.l1.every(l => l.own) && M.faces.every(f => s.l1.filter(l => f.tags.has(l.id)).length < 2);   // panels hinged to other panels stay straight, and so do the sides of a solid
     // a stack bent round (l.bend) gets its lines closer together, all along its curve
     const gs = s.l1.map(l => ({ k: s.k0, o: l.o, n: [-l.d[1], l.d[0]], e: [l.d[0], l.d[1]], fine: l.bend ? .004 : .006, wide: l.bend ? Math.min(.05, l.bend / 8) : .05, along: .12 })), grid = fi => { const u = s.flap && s.flap.get(M.faces[fi]); return u ? gs[u.j] : null; }; grid.key = 'q' + i;
     const fresh = new Set((s.pinch || []).filter(g => g.fresh).map(g => g.id));   // thick stacks that begin to bend here
-    add({ grid, pinch: fresh.size ? g => fresh.has(g.hinge) : null, T: s.solve ? 6.5 : turn ? 2.8 : 3.4 + 0.25 * s.l1.filter((l, j) => !s.l0[j] || s.l0[j].ang !== l.ang).length, solve: s.solve, ease: jerk, turn: turn ? { way: jerk, carry: (c, w) => { const [a, b, d, r] = s.p0; return qrot(qslerp(s.p0, s.p1, w), qrot([-a, -b, -d, r], c)); } } : null, begin: u => { e = jerk(u); }, point: (fi, f, x, y, o) => put(o, M._q(s, e, f, [x, y], 0), M._q(s, e, f, [x, y])) });
+    add({ grid, pinch: fresh.size ? g => fresh.has(g.hinge) : null, T: s.solve ? 6.5 : turn ? 2.8 : 3.4 + 0.25 * s.l1.filter((l, j) => !s.l0[j] || s.l0[j].ang !== l.ang).length, turn: turn ? { way: jerk, carry: (c, w) => { const [a, b, d, r] = s.p0; return qrot(qslerp(s.p0, s.p1, w), qrot([-a, -b, -d, r], c)); } } : null, begin: u => { e = jerk(u); }, point: (fi, f, x, y, o) => put(o, M._q(s, e, f, [x, y], 0), M._q(s, e, f, [x, y])) });
   } else add(still(1.4));
   out.forEach(a => { a.from ||= [i - 1]; a.into ||= [i]; });   // resting states before and after, where nothing else is said
   out.T = out.reduce((t, a) => t + a.T, 0);
