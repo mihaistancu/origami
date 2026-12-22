@@ -78,4 +78,16 @@ add('Chili Pepper', '#c4261d', p => { p.start('diamond').fold('Fold the top corn
   p.pre('Fold in half from side to side, then unfold.', [[[0, -1], [0, 1], [-.5, 0]]]).sym('Fold both lower edges in to the centre crease.', [0, -1], [-Q2, Q1], [-.9, 0]).sym('Fold both long edges in to the centre once more.', [0, -1], [-.2, -1 + .2 / Math.tan(11.25 * rad)], [-.3, .2]);
   p.turn(); p.fold('Fold it in half along the centre line.', [0, 1], [0, -1], [.05, .3]); const h = halfOf(p); p.rot('Turn it on its side.', -90);
   arch(p, h, .5, -1, even(17, .078, 6), row(17)); p.pose(UP, 90, 0, 0); p.pose('Turn the stem up.', 0, -85, 0); }, { tint: 0, back: '#3f8a35', view: [16, 12] });
+add('Moustache', '#3a2a22', p => { const h = canoe(p);
+  curls(p, h, .12, [[0, 6], [.1, 6], [.1, 7], [.1, 8], [.09, 14], ...spiral(.46, .15, 30, 10)], ['Open the tips of both ends a little, push a small wedge in on both sides and press them flat again. The tips turn.', 'The next pair, a little further from the tips: the ends curl', 'The last pair, close to the middle. The moustache is twirled.']);
+  p.pose(UP, 90, 0, 0); }, { view: [8, 8] });
+// The kite's two loose corners (A) are hinged from the root of the trunk to the back of the head (E): big ears that swing out
+add('Elephant', '#8f949c', p => { const A = Math.SQRT2 - 1, E = [A, 2 - Math.SQRT2], a = [-.2, 0], m = [.2, .02], c = .2, n = 14, ear = back => [{ a, b: E, m, n: 1, deg: 150, back }]; kite(p);
+  p.fold('Fold the lowest corner up a little, so that the trunk gets a blunt end.', [-1, -.9], [1, -.9], [0, -.995]).turn(); p.fold('Fold the top corner over: the crown of the head.', [-1, .5], [1, .5], [0, .99]);
+  p.fold('Fold it in half along the centre line, with the loose corners outside.', [0, 1], [0, -1], [.05, .3]); const h = halfOf(p); p.rot('Turn it on its side.', -90);
+  for (const other of [false, true]) { const f = q => other ? [q[0], -q[1]] : q; if (other) p.turn('Roll it over to its other side.', 'h');
+    p.fold(other ? 'Fold the same corner over on this side.' : 'Fold the loose corner over.', f([A - c, 0]), f([A, c]), f([A - .01, .01]), 1);
+    p.pre(other ? 'Crease the ear on this side too.' : 'Fold the loose flap up, press the crease, and lay it back. This will be an ear.', [[f(a), f(E), f(m), 1]]); }
+  p.turn('Roll it back.', 'h'); arch(p, h, a[0] - .04, -1, Array.from({ length: n }, (_, i) => [i ? .043 : 0, 3 + 8 * i / (n - 1)]), row(n));
+  p.pose(UP, 90, 0, 0); p.lift('Swing the ear out and lay it back.', ear(false)).pose('Turn it round.', 0, 0, 180).lift('Swing the other ear out in the same way.', ear(true)); p.pose('Turn the face upright.', 0, 92, 0); }, { view: [14, 12] });
 export default list;

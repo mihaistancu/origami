@@ -2,7 +2,7 @@
 
 **Open it: https://mihaistancu.github.io/origami/**
 
-A web app that shows how 26 origami figures are folded, one step at a time, in 3D. Twenty-one of them were designed for this app and take 41 to 78 folds. Every one is folded from one whole square, without cutting.
+A web app that shows how 28 origami figures are folded, one step at a time, in 3D. Twenty-three of them were designed for this app and take 40 to 78 folds. Every one is folded from one whole square, without cutting.
 
 - Turn the piece and zoom at any moment, including halfway through a fold. The light stays with you, so every side you turn towards you is lit
 - Step forwards or backwards, play the whole sequence, or drag the slider to any point
@@ -33,7 +33,7 @@ Then open http://localhost:4173. You need Node 18 or later. There is nothing to 
 
 | Group | Models |
 | --- | --- |
-| Inventions | Swan (56), Hummingbird (51), Peacock (61), Wyvern (53), Flamingo (74), Ostrich (64), Stag Beetle (66), Scorpion (71), Octopus (78), Moon Rocket (70), Snail (45), Seahorse (45), Saxophone (41), Crescent Moon (54), Elf Boot (41), Heart (48), Croissant (44), Magic Lamp (47), Ram (70), Santa Hat (42), Chili Pepper (41) |
+| Inventions | Swan (56), Hummingbird (51), Peacock (61), Wyvern (53), Flamingo (74), Ostrich (64), Stag Beetle (66), Scorpion (71), Octopus (78), Moon Rocket (70), Snail (45), Seahorse (45), Saxophone (41), Crescent Moon (54), Elf Boot (41), Heart (48), Croissant (44), Magic Lamp (47), Ram (70), Santa Hat (42), Chili Pepper (41), Moustache (74), Elephant (40) |
 | Figures | Crane (27), Flapping Bird (27), Standing Crane (27), Dragon (43), Phoenix (43) |
 
 A model has to meet these rules to be included:
@@ -69,6 +69,8 @@ Each one starts from a base with as many points as the figure needs, and every p
 - Snail, Seahorse, Saxophone and Elf Boot are kite shapes too, but one long point is crimped again and again: a small wedge is folded in on both sides, and the point turns by a few degrees. Eighteen wedges, each a little smaller than the last, roll up a shell; sixteen equal ones make the bow of the saxophone.
 - Crescent Moon and Heart use the fish base, a slender shape with a point at each end. Both points are crimped at the same time, wedge after wedge from the middle to the tips. For the Heart one large wedge first bends the strip to a V.
 - Croissant and Magic Lamp stop halfway to that slender shape, so the body stays wide. The lamp's handle is crimped to the inside and its spout to the outside.
+- Moustache is the slender shape again. Both ends are crimped from the tips to the middle, tightly at first and then more and more gently.
+- Elephant is a kite folded in half. The thin end is crimped fourteen times and becomes the trunk; the two loose corners swing out and become the ears.
 - The Ram uses the same wide fish base: both ends roll up into horns, and the middle is the face.
 - Santa Hat and Chili Pepper show both sides of the paper. The brim of the hat is one corner of the square, rolled up in narrow strips before the cone is folded.
 
