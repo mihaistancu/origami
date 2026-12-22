@@ -7,12 +7,12 @@
 // For every movement of the hands the paper is cut into small triangles along lines that follow the fold being made, fine beside the
 // crease and wider further out. All layers are cut along the same lines, so they bend in the same places and never poke through each other.
 import * as THREE from 'three';
-import { EPS, take, ap, close, sdist, inside } from './engine.js';
+import { EPS, ap, close, sdist, inside } from './engine.js';
 import { bow, REACH } from './press.js';
 import { paperMaterial } from './studio.js';
 
 const ARC = 5;                             // points along a rounded fold
-const THICK = 0.94;                        // layers lie on each other with a hair of air between them
+const THICK = 0.94 * EPS;                  // layers lie on each other with a hair of air between them
 const KNOT = .045;                         // how far a spot where creases meet can reach
 const SNAP = 2e-4;                         // points closer than this are one point
 
@@ -211,12 +211,10 @@ class Body {
   }
   // Places every point of the body: the points of the grid first, then the panels between them, then the folds.
   bend(model, i, t, act, u) {
-    take(model);
-    model.drawn = true;   // the movement places the paper where it is drawn, not only in the bookkeeping of the stack
     const L = model.eval(i, t, this.set, this.L, this.off), Q = this.Q, T = this.lat, P = this.P, N = this.N; Q.fill(0);
     for (let k = 0; k < T.length; k += 3) { const a = T[k] * 3, b = T[k + 1] * 3, c = T[k + 2] * 3, ux = L[b] - L[a], uy = L[b + 1] - L[a + 1], uz = L[b + 2] - L[a + 2], vx = L[c] - L[a], vy = L[c + 1] - L[a + 1], vz = L[c + 2] - L[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.sqrt(x * x + y * y + z * z) || 1, w = 1 / Math.sqrt(l); for (const p of [a, b, c]) { Q[p] += x * w; Q[p + 1] += y * w; Q[p + 2] += z * w; } }
     for (let k = 0; k < Q.length; k += 3) { const l = Math.sqrt(Q[k] * Q[k] + Q[k + 1] * Q[k + 1] + Q[k + 2] * Q[k + 2]) || 1; Q[k] /= l; Q[k + 1] /= l; Q[k + 2] /= l; }
-    this._shape(model, act, u); model.drawn = false;
+    this._shape(model, act, u);
     this._press(model, act, u);   // squeezes corners together and works out which way every point faces
     // the lights see the paper where it is drawn: a thick stack is much thinner at its folds, and a shadow from where it is not would fall on it
     { const { cast: C, dark: D, P } = this; for (let j = 0, o = 0; j < C.length; j++) { const q = C[j] * 3; D[o++] = P[q]; D[o++] = P[q + 1]; D[o++] = P[q + 2]; } this.caster.attributes.position.needsUpdate = true; }
@@ -262,7 +260,6 @@ class Body {
     r.on = Int32Array.from(r.on); r.span = starts(r.on, k => vf[k][0], model.faces.length); this.known.set(act, r);
   }
   ready(model, act, all = true) {
-    take(model);
     if (this.work) { do if (this.work.next().done) { this.work = null; break; } while (all); if (this.work) return false; }
     if (!this.known.has(act)) { if (this.job !== act) { this.job = act; this.jobs = this._shifts(model, act); } do if (this.jobs.next().done) { this.job = null; break; } while (all); if (this.job) return false; }
     return true;
@@ -276,7 +273,6 @@ class Body {
     const last = this.last, keep = go && last && last.act === act, test = go ? [L, A, B] : [], olds = keep ? last.in : [];
     const len = (S, q) => { const i = I[q] * 3, j = I[q + 1] * 3, k = I[q + 2] * 3, a = W[q], b = W[q + 1], c = W[q + 2], x = S[i] * a + S[j] * b + S[k] * c, y = S[i + 1] * a + S[j + 1] * b + S[k + 1] * c, z = S[i + 2] * a + S[j + 2] * b + S[k + 2] * c; return Math.min(1, Math.sqrt(x * x + y * y + z * z) / EPS); };
     const { i: ai, w: aw, z: az, t: at } = a, { i: bi, w: bw, z: bz, t: bt } = b, { i: ci, w: cw, z: cz, t: ct } = c, one = b === c;
-    const low = model.now && model.now.act === act ? act.low : null;   // panels the movement has already lowered to where their paper really is
     for (let f = 0; f < F.length; f++) {
       if (keep && !fresh[f]) { let still = true; for (let m = 0; m < 3 && still; m++) { const X = test[m], Y = olds[m]; for (let j = knot[f] * 3, e = knot[f + 1] * 3; j < e; j++) if (X[j] !== Y[j]) { still = false; break; } } if (still) continue; }
       for (let k = own[f] * 3, e = own[f + 1] * 3; k < e; k += 3) {
@@ -285,7 +281,7 @@ class Body {
       }
       H.fill(1, own[f], own[f + 1]); const ua = up[0][f], ub = up[1][f], part = seam && fresh[f] ? seam : null;
       for (let j = span[f]; j < span[f + 1]; j++) {
-        const k = on[j], q = k * 3, r = q + 1, o = q + 2, g = part ? part(F[f], vf[k][1], vf[k][2]) : 1, e = 1 - g, za = az[k] + (low ? low[f * 2] : 0), zb = bz[k] * e + cz[k] * g + (low ? low[f * 2 + 1] : 0), go3 = go && (moved[j] || at[k] < 1 || bt[k] < 1 || ct[k] < 1), p = go ? go3 ? len(A, q) : 0 : 1 - w, s = go ? go3 ? len(B, q) : 0 : w;
+        const k = on[j], q = k * 3, r = q + 1, o = q + 2, g = part ? part(F[f], vf[k][1], vf[k][2]) : 1, e = 1 - g, za = az[k], zb = bz[k] * e + cz[k] * g, go3 = go && (moved[j] || at[k] < 1 || bt[k] < 1 || ct[k] < 1), p = go ? go3 ? len(A, q) : 0 : 1 - w, s = go ? go3 ? len(B, q) : 0 : w;
         if (!go || go3) H[k] = Math.max(0, 1 - p * (1 - at[k]) - s * (1 - bt[k] * e - ct[k] * g));
         const i0 = I[q] * 3, i1 = I[r] * 3, i2 = I[o] * 3, w0 = W[q], w1 = W[r], w2 = W[o], lift = go ? 0 : za * p * ua + (ahead ? bz[k] * s + (cz[k] - bz[k]) * ahead : zb * s) * ub;
         if (!moved[j]) { // up or down in the stack only
@@ -392,7 +388,7 @@ export class PaperMesh {
     this.table = new THREE.DataTexture(data, most * 3, H, THREE.RGBAFormat, THREE.FloatType); this.table.needsUpdate = true;
     model.faces.forEach((F, i) => F.v.forEach((v, j) => { const p = model.V[v], q = model.V[F.v[(j + 1) % F.v.length]], l = Math.hypot(q[0] - p[0], q[1] - p[1]); data.set([p[0], p[1], -(q[1] - p[1]) / l, (q[0] - p[0]) / l], this._cell(i, j)); data[this._cell(i, j) + 6] = 1; }));
     this.mean = new Float32Array(model.edges.length * 7);
-    const mat = paperMaterial(); this.uni = mat.uniforms; this.white = this.uni.uBack.value.clone(); this.color = color; if (model.def.back) this.uni.uBack.value.set(model.def.back); this.uni.uFlip.value = model.def.up === 'color' ? 1 : 0; this.uni.uThick.value = THICK * model.eps; this.uni.uTable.value = this.table; this.uni.uMost.value = most;
+    const mat = paperMaterial(); this.uni = mat.uniforms; this.white = this.uni.uBack.value.clone(); this.color = color; if (model.def.back) this.uni.uBack.value.set(model.def.back); this.uni.uFlip.value = model.def.up === 'color' ? 1 : 0; this.uni.uThick.value = THICK; this.uni.uTable.value = this.table; this.uni.uMost.value = most;
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.mesh.frustumCulled = false; this.mesh.paper = this;
     const back = paperMaterial(); back.uniforms = { ...mat.uniforms, uFace: { value: -1 } }; this.rear = new THREE.Mesh(new THREE.BufferGeometry(), back); this.rear.frustumCulled = false; this.mesh.add(this.rear);
     this.uni.uInk.value = Array.from({ length: 6 }, (_, k) => { const q = model.marks[k]; return q ? new THREE.Vector4(q.p[0], q.p[1], q.rx, q.side * q.ry) : new THREE.Vector4(); });
@@ -457,7 +453,7 @@ export class PaperMesh {
     return 0;
   }
   // which body the drawing shows: one of its own, or a simulated sheet
-  wear(B) { this.uni.uThick.value = B.thick || THICK * this.model.eps; this.mesh.geometry = B.geo; this.rear.visible = !!B.behind; if (B.behind) this.rear.geometry = B.behind; this.caster = B.caster; this.worn = B; }
+  wear(B) { this.uni.uThick.value = B.thick || THICK; this.mesh.geometry = B.geo; this.rear.visible = !!B.behind; if (B.behind) this.rear.geometry = B.behind; this.caster = B.caster; this.worn = B; }
   // pos runs 0..steps; whole numbers are the resting states between steps
   update(pos, guide = true) {
     const M = this.model, i = this.at = Math.min(M.n - 1, Math.floor(pos)), t = pos - i, s = M.steps[i], cut = t > 0 && s.motion && s.motion.type === 'cut'; let act, u = 0; this.time = [i, t];

@@ -2,7 +2,7 @@
 
 **Open it: https://mihaistancu.github.io/origami/**
 
-A web app that shows how 28 origami figures are folded, one step at a time, in 3D. Twenty-three of them were designed for this app and take 40 to 78 folds. Every one is folded from one whole square, without cutting.
+A web app that shows how 15 origami figures are folded, one step at a time, in 3D. Ten of them were designed for this app and take 44 to 78 folds. Every one is folded from one whole square, without cutting.
 
 - Turn the piece and zoom at any moment, including halfway through a fold. The light stays with you, so every side you turn towards you is lit
 - Step forwards or backwards, play the whole sequence, or drag the slider to any point
@@ -33,7 +33,7 @@ Then open http://localhost:4173. You need Node 18 or later. There is nothing to 
 
 | Group | Models |
 | --- | --- |
-| Inventions | Swan (56), Hummingbird (51), Peacock (61), Wyvern (53), Flamingo (74), Ostrich (64), Stag Beetle (66), Scorpion (71), Octopus (78), Moon Rocket (70), Snail (45), Seahorse (45), Saxophone (41), Crescent Moon (54), Elf Boot (41), Heart (48), Croissant (44), Magic Lamp (47), Ram (70), Santa Hat (42), Chili Pepper (41), Moustache (74), Elephant (40) |
+| Inventions | Swan (44), Hummingbird (51), Peacock (61), Wyvern (53), Flamingo (64), Ostrich (64), Stag Beetle (66), Scorpion (71), Octopus (78), Moon Rocket (70) |
 | Figures | Crane (27), Flapping Bird (27), Standing Crane (27), Dragon (43), Phoenix (43) |
 
 A model has to meet these rules to be included:
@@ -63,16 +63,9 @@ Press **Videos** in the library. `catalog.json` lists 692 videos: 361 easy, 231 
 
 Each one starts from a base with as many points as the figure needs, and every point is then shaped into a part of the body.
 
-- Swan grows out of a kite shape: neck and tail are points tucked inside out, and the wings are folded like a fan. The neck is then crimped seven times, a narrow wedge on both sides each time, so that it bends forward in an arc instead of a kink.
+- Swan grows out of a kite shape: neck, head and tail are points tucked inside out, and the wings are folded like a fan.
 - Hummingbird, Peacock and Wyvern use the bird base: two narrow points for head and tail, two wide ones for wings, pleated in different ways.
-- Flamingo, Ostrich, Stag Beetle, Scorpion, Octopus and Moon Rocket use the frog base, which gives four long narrow points and a thick body. The points become necks, beaks, jaws, legs, feet, claws or arms, depending on where each one is turned inside out and how often. The neck of the Flamingo is crimped into an arc like the Swan's.
-- Snail, Seahorse, Saxophone and Elf Boot are kite shapes too, but one long point is crimped again and again: a small wedge is folded in on both sides, and the point turns by a few degrees. Eighteen wedges, each a little smaller than the last, roll up a shell; sixteen equal ones make the bow of the saxophone.
-- Crescent Moon and Heart use the fish base, a slender shape with a point at each end. Both points are crimped at the same time, wedge after wedge from the middle to the tips. For the Heart one large wedge first bends the strip to a V.
-- Croissant and Magic Lamp stop halfway to that slender shape, so the body stays wide. The lamp's handle is crimped to the inside and its spout to the outside.
-- Moustache is the slender shape again. Both ends are crimped from the tips to the middle, tightly at first and then more and more gently.
-- Elephant is a kite folded in half. The thin end is crimped fourteen times and becomes the trunk; the two loose corners swing out and become the ears.
-- The Ram uses the same wide fish base: both ends roll up into horns, and the middle is the face.
-- Santa Hat and Chili Pepper show both sides of the paper. The brim of the hat is one corner of the square, rolled up in narrow strips before the cone is folded.
+- The other six use the frog base, which gives four long narrow points and a thick body. The points become necks, beaks, jaws, legs, feet, claws or arms, depending on where each one is turned inside out and how often.
 
 The limbs of the frog-base figures show both sides of the paper in turn, so these are folded from paper dyed through: the inner side is a slightly lighter tone of the same colour.
 
@@ -86,7 +79,6 @@ The app plays each model like a video of someone folding it. Every hand movement
 - `js/mesh.js` draws the paper as a solid body, not as a surface: a coloured face, a white face, cut edges and round folds, closed on all sides. One layer is 0.03 mm thick at a sheet size of 15 cm, about as thin as the finest origami papers, so panels lie flat and straight even where many layers meet. For every movement all layers are cut along the same lines, so that layers lying on each other bend in exactly the same way and cannot poke through each other. Around places where many creases meet, the panels are cut more finely.
 - `js/press.js` shapes pressed folds. A fold with many layers does not end in a square block: its two sides run in parallel, then curve together and meet in one sharp edge, the crease. Where several creases meet, all layers around that spot run together into one point, as they do in real paper. Two folds that lie back to back on one line each stay on their own side of it.
 - A whole stack bent up out of the flat, like the Scorpion's tail, does not kink at one line: it curves evenly over a short length (`bend` in a lift, 4.5 mm for the tail) and runs on straight, with every layer the same distance from the middle of the curve.
-- `js/lean.js` works out how the segments of a curl rest on each other. In a point that has been crimped twenty times every segment lies on the one before, like roof tiles. Stacked level they would climb like stairs, to about 300 layers, though only a few layers of paper lie at any one spot. So each segment is a stiff tile that may lean, all of them are pressed together, and none may pass into another.
 - `js/studio.js` lights the paper like a photo on a plain white background, with no table and no shadow around the piece. The light is fixed to the viewer: a large soft window up to the left and an even white dome behind the viewer, split into 36 small lights, each with its own shadow so that folds grow a little darker inside. When you drag, the piece turns in this light, so whatever side you look at is lit. While nothing moves, 96 slightly different pictures are averaged into one. While the piece turns or the paper moves, the light already worked out travels along with every spot of the paper, corrected for the new angle to the light, so shading stays smooth in motion too.
 - `js/looks.js` draws the two other views, without light, shadow or texture: the triangles of the drawing, and evenly spread points of the sheet with their links, blue where the paper is flat and orange where it is bent.
 - `js/view.js` keeps the piece in the middle of the picture. A fold shifts the middle of the piece: a square folded in half lies on one side of where it lay before. So while the hands move the paper, the whole piece glides by just as much the other way, in one straight line, exactly as far as the hands have come. Creases that are only pressed and opened again move nothing, and nothing bobs up and down with a lifted flap. The direction of view and the distance change only while the piece is turned anyway, and it turns on the spot, about its own middle. When the last fold is done the viewer comes closer once.
