@@ -34,10 +34,11 @@ add('Saxophone', '#d9a63a', p => { const h = taper(p, .15);
 
 const mid = p => p.start('diamond').pre('Fold in half from side to side, then unfold.', [[[0, -1], [0, 1], [-.5, 0]]]);
 // The square becomes a slender boat with two long points: a rabbit ear on both sides at once
-const canoe = p => { mid(p); p.pre('Fold both lower edges in to the centre and unfold them.', [[[0, -1], [-Q2, Q1], [-.9, 0]], [[0, -1], [Q2, Q1], [.9, 0]]]); p.pre('Fold both upper edges in to the centre and unfold them too.', [[[0, 1], [-Q2, -Q1], [-.9, 0]], [[0, 1], [Q2, -Q1], [.9, 0]]]);
+// slim: once more narrowed on all four edges; before: what is folded before the strip is folded in half, and so ends up inside
+const canoe = (p, slim = true, before = () => {}) => { mid(p); p.pre('Fold both lower edges in to the centre and unfold them.', [[[0, -1], [-Q2, Q1], [-.9, 0]], [[0, -1], [Q2, Q1], [.9, 0]]]); p.pre('Fold both upper edges in to the centre and unfold them too.', [[[0, 1], [-Q2, -Q1], [-.9, 0]], [[0, 1], [Q2, -Q1], [.9, 0]]]);
   p.rabbit('Bring all four edges to the centre at once. The side corners fold together and stand up; lay them down.', [-1, 1].map(g => ({ v: [Q1 * g, 0], a: [0, 1], b: [0, -1], c: [g, 0], f: [Math.SQRT1_2 * g, Math.SQRT1_2 - 1] })));
-  const w = Math.tan(11.25 * rad); p.sym('Fold both lower edges in to the centre once more.', [0, -1], [-w, 0], [-.3, -.1]); p.sym('Fold the upper edges in as well.', [0, 1], [-w, 0], [-.25, .1]);
-  p.turn(); p.fold('Fold it in half along the centre line.', [0, 1], [0, -1], [.1, .1]); const h = halfOf(p); p.rot('Turn it on its side.', -90); return h; };
+  const w = Math.tan(11.25 * rad); if (slim) { p.sym('Fold both lower edges in to the centre once more.', [0, -1], [-w, 0], [-.3, -.1]); p.sym('Fold the upper edges in as well.', [0, 1], [-w, 0], [-.25, .1]); }
+  p.turn(); before(); p.fold('Fold it in half along the centre line.', [0, 1], [0, -1], [.1, .1]); const h = halfOf(p); p.rot('Turn it on its side.', -90); return h; };
 add('Elf Boot', '#b8222c', p => { const h = taper(p, .3, true);
   curl(p, h, -.4, -1, spiral(1 - .4, .16, 34, 10), ['Open the tip of the long end a little, push a small wedge in on both sides and press it flat again. The toe turns up.', 'The next wedge, a little further from the tip: the toe curls.', 'One last wedge: the toe is finished.']);
   arch(p, h, 0, 1, Array.from({ length: 7 }, (_, i) => [i ? .05 : 0, 13]), ['Open the wide end a little, fold a wedge on both sides, on the outside, and press it flat again: the ankle.', 'The next wedge right beside it: the leg of the boot rises.']);
@@ -51,4 +52,11 @@ add('Heart', '#c8202f', p => { const h = canoe(p), th = 90; p.crimp('Open the mi
 add('Crescent Moon', '#e6bb45', p => { const h = canoe(p);
   both(p, h, [[0, 0], [0, 0]], [180, 0], Array.from({ length: 10 }, (_, i) => [i ? .095 : .05, 9]), ['Open both ends a little, fold a narrow wedge on each side of the middle, on the outside, and press them flat again. Both ends rise.', 'The next pair, a little further out', 'The last pair, close to the tips.']);
   p.pose(UP, 90, 0, 0); p.pose('Turn it, and the moon is waxing.', 0, 62, 0); });
+add('Croissant', '#c98a3c', p => { const h = canoe(p, false, () => p.sym('Fold both side corners in a little.', [-.27, -1], [-.27, 1], [-.4, 0]));
+  both(p, h, [[0, 0], [0, 0]], [180, 0], [[.08, 11], [.12, 12], [.12, 12], [.12, 12], [.12, 13], [.11, 13], [.1, 14], [.08, 15]], ['Open both ends a little, fold a wedge on each side of the middle, on the outside, and press them flat again. Both ends rise.', 'The next pair, a little further out', 'The last pair, close to the tips.']);
+  p.pose(UP, 90, 0, 0); p.pose('Turn the horns down.', 0, 180, 0); }, { view: [12, 12] });
+add('Magic Lamp', '#d8a531', p => { const h = canoe(p, false, () => p.fold('Fold the tip of one end over: the mouth of the spout.', [-1, .88], [1, .88], [0, .99]));
+  curl(p, h, -.38, -1, spiral(1 - .38, .15, 32, 13), ['Open the tip of one end a little, push a small wedge in on both sides and press it flat again. The tip turns.', 'The next wedge, a little further from the tip: the handle curls.', 'One last wedge: the handle is finished.']);
+  arch(p, h, .2, 1, [[0, 13], [.09, 12], [.09, 12], [.09, 11], [.09, 10]], ['Bend the other end up, with the wedges outside: the spout.', 'The next wedge: the spout rises.']);
+  p.pose(UP, 90, 0, 0); }, { up: 'white' });
 export default list;
