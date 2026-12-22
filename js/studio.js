@@ -6,6 +6,7 @@
 // one go into one large picture. The lights are shifted by tiny amounts from frame to frame and the frames are averaged, until the
 // picture is as smooth as a photo. While the piece turns or the paper moves, every spot takes the average of its own last pictures along.
 import * as THREE from 'three';
+import { MARKS } from './engine.js';
 
 export const LIGHTS = 36; const KEY = 16, SKY = LIGHTS - KEY, TILES = 6;
 const fract = x => x - Math.floor(x), norm = v => { const l = Math.hypot(...v); return v.map(x => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -73,7 +74,7 @@ export function paperMaterial() {
     glslVersion: THREE.GLSL3, defines: { ...DEF }, side: THREE.FrontSide,
     uniforms: { ...shared, uColor: { value: new THREE.Color() }, uBack: { value: new THREE.Color('#f3efe6') }, uFlip: { value: 0 }, uActive: { value: 0 }, uAbove: { value: 1 }, uEnd: { value: 0 }, uView: { value: new THREE.Vector2(1, 1) }, uThick: { value: 0 }, uFace: { value: 1 }, uTip: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
       uFade: { value: 0 }, uCut: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 0, 1)) }, uMoved: { value: 0 }, uWasBody: { value: new THREE.Matrix4() }, uTable: { value: null }, uMost: { value: 1 }, uClip: { value: new THREE.Matrix4() },
-      uInk: { value: [] }, uInkAxis: { value: [] }, uInkColor: { value: Array.from({ length: 6 }, () => { return new THREE.Vector4(0, 0, 0, 0); }) } },
+      uInk: { value: [] }, uInkAxis: { value: [] }, uInkColor: { value: Array.from({ length: MARKS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uInkCount: { value: 0 } },
     vertexShader: /* glsl */`
 in vec4 apex; in vec3 was; in vec2 sheet; in vec3 tag; in float side;
 uniform float uThick, uMoved, uFace; uniform vec2 uView; uniform mat4 uNow, uWas, uWasBody;
@@ -88,7 +89,7 @@ void main() {
 precision highp float;
 ${LIGHT}
 uniform vec3 uColor, uBack, uTip[4]; uniform float uFlip, uActive, uAbove, uEnd, uSpan; uniform sampler2D uFibre;
-uniform vec4 uInk[6]; uniform vec4 uInkAxis[6]; uniform vec4 uInkColor[6];
+uniform vec4 uInk[${MARKS}]; uniform vec4 uInkAxis[${MARKS}]; uniform vec4 uInkColor[${MARKS}]; uniform int uInkCount;
 uniform float uFade; uniform vec3 uCut[4];              // paper beyond a cut fades away while it is taken off
 uniform sampler2D uTable; uniform int uMost; uniform mat4 uClip; uniform vec2 uView;
 in vec3 vP; in vec3 vN; in vec3 vO; in vec2 vSheet; in float vHem; in float vSeam; flat in vec3 vTag; flat in float vSide;
@@ -102,7 +103,7 @@ void main() {
   bool dyed = vSide > 0.0 == uFlip > .5; vec3 paper = dyed && !cut ? uColor : uBack;
   // white paper hidden under other layers takes their colour where creases meet (see PaperMesh._hide)
   if (!cut && !dyed) { float h = 0.0; for (int k = 0; k < uMost; k++) { vec4 c = texelFetch(uTable, ivec2(k * 3 + 1, face), 0); if (c.z < .5) break; if (c.w > 0.0) h = max(h, 1.0 - smoothstep(c.w * .8, c.w, distance(vSheet, texelFetch(uTable, ivec2(k * 3, face), 0).xy)));
-      vec4 e = texelFetch(uTable, ivec2(k * 3, face), 0); float w = texelFetch(uTable, ivec2(k * 3 + 2, face), 0).w; if (w > 0.0) h = max(h, type > .5 && type < 1.5 ? (int(vTag.y + .5) == k ? 1.0 : 0.0) : 1.0 - smoothstep(w * .6, w, dot(vSheet - e.xy, e.zw))); } paper = mix(paper, uColor, h); }
+      vec4 e = texelFetch(uTable, ivec2(k * 3, face), 0); float w = texelFetch(uTable, ivec2(k * 3 + 2, face), 0).w; if (w > 0.0) { float a = abs(dot(vSheet - e.xy, vec2(-e.w, e.z))) * 256.0, to = floor((w - 1.0) / 1024.0); if (a >= w - 1.0 - to * 1024.0 - .5 && a <= to + .5) h = max(h, type > .5 && type < 1.5 ? (int(vTag.y + .5) == k ? 1.0 : 0.0) : 1.0 - smoothstep(.0048, .008, dot(vSheet - e.xy, e.zw))); } } paper = mix(paper, uColor, h); }
   // the corners of the sheet end in sharp tips, which close over the white core of the paper
   if (cut) for (int k = 0; k < 4; k++) paper = mix(paper, uColor, uTip[k].z * (1.0 - smoothstep(.006, .012, distance(vSheet, uTip[k].xy))));
   // the surface: fibres, pulp, and the slope a crease leaves on both sides of it
@@ -123,7 +124,7 @@ void main() {
   } else if (type < 1.5) { float c = texelFetch(uTable, ivec2(int(vTag.y + .5) * 3 + 1, face), 0).x, kind = mod(c, 10.0); wear = kind < .5 ? 0.0 : kind > 2.5 && kind < 3.5 ? .5 * vSeam : .5; if (kind > 2.5) line = lit1(c, vHem); }
   else if (type > 2.5) line = (1.0 - smoothstep(1.0, 2.1, vHem)) * step(.001, vSeam);
   paper *= (1.0 + tone * (dyed ? 1.3 : .6)) * (1.0 + .17 * clamp(fold * vSide, -1.0, .8)); if (dyed && !cut) paper = mix(paper, uBack * .8 + paper * .2, clamp(wear, 0.0, 1.0) * .16);
-  for (int k = 0; k < 6; k++) if (uInkColor[k].w > 0.01 && uInk[k].w * vSide > 0.0 && type < .5) { vec2 e = vSheet - uInk[k].xy, q = vec2(dot(e, uInkAxis[k].xy), dot(e, uInkAxis[k].zw)) / (vec2(uInk[k].z, abs(uInk[k].w)) * uInkColor[k].w); float l = length(q); paper = mix(paper, uInkColor[k].rgb, 1.0 - smoothstep(1.0 - fwidth(l), 1.0 + fwidth(l) * .2, l)); }
+  for (int k = 0; k < uInkCount; k++) if (uInkColor[k].w > 0.01 && uInk[k].w * vSide > 0.0 && type < .5) { vec2 e = vSheet - uInk[k].xy, q = vec2(dot(e, uInkAxis[k].xy), dot(e, uInkAxis[k].zw)) / (vec2(uInk[k].z, abs(uInk[k].w)) * uInkColor[k].w); float l = length(q); paper = mix(paper, uInkColor[k].rgb, 1.0 - smoothstep(1.0 - fwidth(l), 1.0 + fwidth(l) * .2, l)); }
   if (dot(N, V) < .02) N = normalize(N + V * (.02 - dot(N, V)));
   vec3 G = cut ? N : normalize(vN), shine = vec3(0.0), before = normalize(uWasEye - vP); float nv = max(dot(N, V), .02), sheen = 0.0, through = 0.0; mat3 back = transpose(uWasLook) * uLook;
   vec2 all = vec2(.02), got = vec2(.02);                  // how much of the window and of the dome can be seen from here

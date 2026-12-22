@@ -2,7 +2,7 @@
 
 **Open it: https://mihaistancu.github.io/origami/**
 
-A web app that shows how 14 origami figures are folded, one step at a time, in 3D. Nine of them were designed for this app and take 44 to 78 folds. Every one is folded from one whole square, without cutting.
+A web app that shows how 24 origami figures are folded, one step at a time, in 3D. Nineteen of them were designed for this app: nine take 44 to 78 folds, and ten smaller ones take 30 to 35 steps. Every one is folded from one whole square, without cutting.
 
 - Turn the piece and zoom at any moment, including halfway through a fold. The light stays with you, so every side you turn towards you is lit
 - Step forwards or backwards, play the whole sequence, or drag the slider to any point
@@ -31,18 +31,21 @@ Then open http://localhost:4173. You need Node 18 or later. There is nothing to 
 
 ## What is in the library
 
+The number of folds is in brackets. A step can hold more than one fold, or none, such as turning the model over or bending a finished part.
+
 | Group | Models |
 | --- | --- |
-| Inventions | Swan (44), Hummingbird (51), Peacock (61), Flamingo (64), Ostrich (64), Stag Beetle (66), Scorpion (71), Octopus (78), Moon Rocket (70) |
+| Inventions, 30 to 35 steps | Sword (38), Cactus (39), Angel (24), Santa Claus (24), Christmas Stocking (24), Crown (24), Strawberry (25), Chess Knight (24), Toadstool (25), Waistcoat (26) |
+| Inventions, 40 folds and more | Swan (44), Hummingbird (51), Peacock (61), Flamingo (64), Ostrich (64), Stag Beetle (66), Scorpion (71), Octopus (78), Moon Rocket (70) |
 | Figures | Crane (27), Flapping Bird (27), Standing Crane (27), Dragon (43), Phoenix (43) |
 
 A model has to meet these rules to be included:
 
-1. At least 40 folds for the Inventions and more than 20 for the Figures, not counting turning the paper over or the final gathering. The test enforces this.
+1. At least 40 folds or at least 30 steps for the Inventions, and more than 20 folds for the Figures. Folds do not include turning the paper over or the final gathering. The test enforces this.
 2. One whole square. Nothing is cut off, and no figure starts from a strip or another shape. The test enforces this.
 3. A figure: an animal, a creature or an object you can recognise. Patterns and tessellations are left out.
-4. A clear outline and a pose of its own.
-5. It can be folded in reality: no paper passes through paper, and no movement needs the paper to stretch by more than 13 % anywhere (the most in the library is 11 %). The test enforces this too.
+4. A clear outline and a pose of its own. Round shapes are not made from a row of many small folds.
+5. It can be folded in reality: no paper passes through paper, and no movement needs the paper to stretch by more than 13 % anywhere (the most in the library is 12 %). The test enforces this too.
 6. Every fold is made on the side you see. If the next fold belongs on the back, the piece is turned over first. The test enforces this as well.
 
 The third and fourth are judged by eye. There is no accepted measure of beauty in origami.
@@ -61,11 +64,13 @@ Press **Videos** in the library. `catalog.json` lists 692 videos: 361 easy, 231 
 
 ## How the inventions are built
 
-Each one starts from a base with as many points as the figure needs, and every point is then shaped into a part of the body.
+Most start from a base with as many points as the figure needs, and every point is then shaped into a part of the body. The others start from the plain square and use the two colours of the paper.
 
 - Swan grows out of a kite shape: neck, head and tail are points tucked inside out, and the wings are folded like a fan.
 - Hummingbird and Peacock use the bird base: two narrow points for head and tail, two wide ones for wings, pleated in different ways.
-- The other six use the frog base, which gives four long narrow points and a thick body. The points become necks, beaks, jaws, legs, feet, claws or arms, depending on where each one is turned inside out and how often.
+- Flamingo, Ostrich, Stag Beetle, Scorpion, Octopus and Moon Rocket use the frog base, which gives four long narrow points and a thick body. The points become necks, beaks, jaws, legs, feet, claws or arms, depending on where each one is turned inside out and how often.
+- Sword and Cactus use the bird base too: the two narrow points become the arms, each folded in between its own layers twice, and the wide ones become the blade or the trunk.
+- Angel, Santa Claus, Christmas Stocking, Crown, Strawberry, Chess Knight, Toadstool and Waistcoat start from the plain square and get their pictures from the two sides of the paper: wherever an edge is folded over, the other colour shows, as in Santa's beard, the knight's mane or the shirt under the waistcoat.
 
 The limbs of the frog-base figures show both sides of the paper in turn, so these are folded from paper dyed through: the inner side is a slightly lighter tone of the same colour.
 

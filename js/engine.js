@@ -109,6 +109,7 @@ const PAPERS = {
   square: [[-1, -1], [1, -1], [1, 1], [-1, 1]],
   diamond: [[0, -1], [1, 0], [0, 1], [-1, 0]],
 };
+export const MARKS = 16;   // so many eyes, buttons and dots can be drawn on one figure
 export const rect = (w, h) => [[-w, -h], [w, -h], [w, h], [-w, h]];
 
 /* ---------- builder: the vocabulary models are written in ---------- */
@@ -249,12 +250,10 @@ export class Paper {
     const k0 = this.k, ord = [];
     const inner = [];
     for (const l of list) {
-      const ks = this.k, before = this.order.slice();
-      const mv = this._fold1(...l), ke = this.k;
-      // facets may have been cut; rebuild the old order including the new pieces
-      const pos = new Map(before.map((f, i) => [f, i]));
+      const ks = this.k, mv = this._fold1(...l), ke = this.k;
+      // facets may have been cut; the order kept for the state before has the new pieces in it
       this._push(f => f.M[ks]);
-      this.order = this.faces.slice().sort((p, q) => p.z[ks] - q.z[ks] || (pos.get(p) ?? 1e9) - (pos.get(q) ?? 1e9));
+      this.order = this.stack[ks] ? this.stack[ks].order.slice() : this.faces.slice().sort((p, q) => p.z[ks] - q.z[ks]);
       this._layers();
       inner.push({ k0: ks, k1: ke, move: mv });
     }
@@ -461,6 +460,7 @@ export class Paper {
       const M = this._M(f), p = inv(M, [x, y]), up = M[0] * M[3] - M[1] * M[2] > 0;
       this.marks.push({ face: f, p, ux: [M[0], M[1]], uy: [M[2], M[3]], rx, ry, color, step: i, side: (up ? 1 : -1) * (back ? -1 : 1) });
     }
+    if (this.marks.length > MARKS) throw Error(`more than ${MARKS} marks`);
     return this._step(text, { kind: 'hold', k0: this.k, k1: this.k });
   }
 }

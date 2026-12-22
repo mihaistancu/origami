@@ -35,11 +35,12 @@ export class Sheet {
     // a new crease without a loop: the flap leaves the flat paper smoothly and rolls over in a round bend, so there is no edge until it is pressed
     this.bend = mode === 'fold' && !c && !hinge ? Math.min(0.012, 0.1 * b, 0.12 * (this.ends[1] - this.ends[0])) : 0;
     // an old crease is already sharp: its flap only arches a little
-    const high = mode === 'fold' && !c && hinge ? Math.min(0.17 * (layers > 2 ? 0.44 : layers > 1 ? 0.4 : 1), (layers > 2 ? 0.22 : 0.3) * b) : 0; this.arch = 8 / 3 * (high / b) ** 2; this.spring = high / b * 3.6; this.spread = layers > 1 ? 0.6 : 0.25;
+    const high = mode === 'fold' && !c && hinge ? Math.min(0.17 * (layers > 2 ? 0.44 : layers > 1 ? 0.4 : 1), (layers > 2 ? 0.22 : 0.3) * b) : 0; this.arch = 8 / 3 * (high / b) ** 2; this.spring = high / b * 3.6; this.spread = layers > 1 ? 0.6 : 0.5;
     this.d0 = a; this.h = (b - a) / N; this.D = flip ? (b - a) / 2 : b; this.mid = (s0 + s1) / 2; this.half = Math.max((s1 - s0) / 2, 1e-3);
     const w = Array.from({ length: N + 1 }, (_, i) => { const d = a + Math.min(N - 0.2, Math.max(0.2, i)) * this.h; return polys.reduce((t, P) => t + width(P, d), 0); }), top = Math.max(...w);
     this.w = w.map(x => Math.max(0.06, x / top));
-    const pinch = flip ? [1, N - 1] : this.D > 1.9 ? [Math.round((N + c) * 0.5), N - 1] : [N - 1];
+    const firm = i => this.w[i] >= 0.3, near = Math.max(1, this.w.findIndex((_, i) => firm(i))), far = Math.min(N - 1, N - [...this.w].reverse().findIndex((_, i) => firm(N - i)));   // nobody turns a model over by its thin tips
+    const pinch = flip ? [near, far] : this.D > 1.9 ? [Math.round((N + c) * 0.5), N - 1] : [N - 1];
     this.grips = pinch.map(i => ({ i, d: a + i * this.h }));
     this.twist = board ? 0 : Math.min(0.05, 0.04 * this.half * carry / this.D);   // a narrow flap can hardly twist
     this.frames = [];

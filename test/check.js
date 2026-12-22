@@ -8,7 +8,7 @@ import { MODELS, CATEGORIES } from '../js/models/index.js';
 import { Crossings, Sides, stacking } from '../js/collide.js';
 // contact closer than a few sheets is below what can be seen
 const PAGES = 6;   // on an old crease a whole page turns: its two sides part by the layers that lie between them
-const MIN_FOLDS = m => m.cat === 'Figures' ? 21 : 40, TOUCH = .006, SWAP = .0002, SHUT = 2.5, LINE = 1.5, TIP = .0365, STEP = 1, TWIN = 1.5, CORNER = 1, TIGHT = .05, GIVE = .13;   // more than 57 degrees within a few millimetres looks like a crease
+const MIN_FOLDS = m => m.cat === 'Figures' ? 21 : 40, MIN_STEPS = 30, TOUCH = .006, SWAP = .0002, SHUT = 2.5, LINE = 1.5, TIP = .0365, STEP = 1, TWIN = 1.5, CORNER = 1, TIGHT = .05, GIVE = .13;   // more than 57 degrees within a few millimetres looks like a crease
 let deepest = 0, hidden = 0, ledge = 0, astray = 0, swap = 0, mixed = 0, split = 0, twin = 0;
 const FPS = 30, bad = []; let steps = 0, worst = 0, time = 0, fastest = 0, stretch = 0, give = 0;
 function check(m) {
@@ -20,7 +20,7 @@ function check(m) {
   const square = outline(M), side = square.map((p, i) => Math.hypot(...[0, 1].map(d => square[(i + 1) % square.length][d] - p[d]))), diagonal = square.length === 4 && [0, 1].map(i => Math.hypot(square[i][0] - square[i + 2][0], square[i][1] - square[i + 2][1]));
   if (!diagonal || side.some(s => Math.abs(s - side[0]) > 1e-6) || Math.abs(diagonal[0] - diagonal[1]) > 1e-6) err('does not start from a square');
   if (M.before.length) err('is cut from a larger sheet');
-  if (M.folds < MIN_FOLDS(m)) err(`only ${M.folds} folds`); inspect(M, err, 0, M.n);
+  if (M.folds < MIN_FOLDS(m) && M.n < MIN_STEPS) err(`only ${M.folds} folds in ${M.n} steps`); inspect(M, err, 0, M.n);
 }
 // the corners of the sheet
 const outline = M => { const n = new Map(); for (const e of M.edges) if (!e.b) for (const c of [e.a.c0, e.a.c1]) { const v = M.corners[c][1]; n.set(v, [...(n.get(v) || []), e]); } const go = [...n.keys()], far = v => n.get(v).map(e => [e.a.c0, e.a.c1].map(c => M.corners[c][1]).find(w => w !== v)), cross = v => { const [a, b] = far(v).map(w => [0, 1].map(d => M.V[w][d] - M.V[v][d])); return Math.abs(a[0] * b[1] - a[1] * b[0]) / (Math.hypot(...a) * Math.hypot(...b)); };
