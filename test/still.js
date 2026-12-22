@@ -25,6 +25,14 @@ for (const m of MODELS) {
     }
     if (turn) sway = Math.max(sway, far - Math.max(r0, r1));
   }
+  // at rest, nothing lies behind the buttons or the controls: [width, height, lower edge of the buttons, upper edge of the controls]
+  for (const [w, h, top, low] of [[1100, 900, 60, 728], [860, 851, 110, 671], [375, 812, 200, 632]]) {
+    const far = h / 2 / Math.tan(16 * Math.PI / 180), D = 5.5 * Math.max(1, 1.02 / Math.min(1.4, w / h)) * 1.12; V.fit(far / ((low - top) / 2 - 12), far / (w / 2 - 16), D);
+    for (let i = 0; i <= S.n; i++) { const [p, j] = S.where[Math.min(i, S.n - 1)], P = S.parts[p].sample(j, i < S.n ? 0 : 1), v = V.at(i), z = zoom(v.r), [az, el] = v.side.map(x => x * Math.PI / 180); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      const back = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], right = [Math.cos(az), 0, -Math.sin(az)], up = [back[1] * right[2], back[2] * right[0] - back[0] * right[2], -back[1] * right[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      for (let c = 0; c < P.length; c += 3) { const q = [P[c] - v.c[0], P[c + 2] - v.c[2], v.c[1] - P[c + 1]].map(x => x * z), k = far / (D - dot(q, back)), x = w / 2 + dot(q, right) * k, y = (top + low) / 2 - dot(q, up) * k; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      if (x0 < 0 || x1 > w || y0 < top || y1 > low) { err(`state ${i}: in a window of ${w} by ${h} the piece reaches from ${x0.toFixed(0)}, ${y0.toFixed(0)} to ${x1.toFixed(0)}, ${y1.toFixed(0)}`); break; } }
+  }
   // in every movement of the hands some panel stays where it is; only when the sheet collapses into its base all of them have to move
   let loose = 0; for (let i = 0; i < S.n; i++) {
     const [p, j] = S.where[i], M = S.parts[p], A = M.acts(j); if (turns(S.steps[i]) || /collapse|gather/.test(S.steps[i].motion?.type)) continue; let t0 = 0;

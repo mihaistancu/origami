@@ -6,8 +6,10 @@
 // The direction of view and the distance stay the same for all the folds between two turns of the whole piece. They change only while the
 // piece is turned anyway, on the spot, about its own middle; the viewer comes closer as the piece gets smaller and never steps back, except once
 // when it is stood up. When the last fold is done the viewer comes closer once more.
+// The piece stands in the free part of the picture, between the buttons and the controls. Where it would reach behind them, it is shown smaller.
 const mix = (a, b, w) => a + (b - a) * w, mix3 = (a, b, w) => a.map((x, d) => mix(x, b[d], w)), FLAT = [0, 58], POSED = [28, 24];
-export const zoom = r => Math.min(2.6, 1.42 / r);
+const SIZE = 1.42;   // how large the piece is shown, from its middle to its outermost point
+export const zoom = r => Math.min(2.6, SIZE / r);
 // is the whole piece turned in this step?
 export const turns = s => s.kind === 'flat' && !!s.whole || s.kind === 'q' && s.p0 !== s.p1;
 export class View {
@@ -17,7 +19,21 @@ export class View {
     // to push a point inside, the piece is opened like a book, which takes a little more room
     this.of = []; for (let a = 0; a <= n;) { let b = a; while (b < n && !turns(steps[b])) b++; const wide = steps.slice(a, b).some(s => s.kind === 'keys') ? 1.13 : 1, v = { r: wide * Math.max(...box.slice(a, b + 1).map(x => x.r)), side: side(posed[a]) }; for (let k = a; k <= b; k++) this.of[k] = v; a = b + 1; }   // for every resting state
     for (let k = n; k-- > 0;) if (posed[k] === posed[k + 1]) this.of[k].r = Math.max(this.of[k].r, this.of[k + 1].r);
-    this.end = { r: box[n].r, side: side(steps.some(s => s.kind === 'q')) }; this.ways = [];
+    this.end = { r: box[n].r, side: side(steps.some(s => s.kind === 'q')) }; this.ways = []; this.posed = posed; this.pts = [];
+    for (const v of [...this.of, this.end]) v.full = v.r;
+  }
+  // a, b: how many times half the height and half the width of the free part go into the distance between eye and picture; D: how far the eye is away
+  fit(a, b, D) {
+    const { of, posed, end, story: { n } } = this, runs = new Map(); of.forEach((v, k) => runs.set(v, Math.max(runs.get(v) || 0, this.need(k, v.side, a, b))));
+    for (const [v, x] of runs) v.r = Math.max(v.full, SIZE * x / D);
+    for (let k = n; k-- > 0;) if (posed[k] === posed[k + 1]) of[k].r = Math.max(of[k].r, of[k + 1].r);
+    end.r = Math.max(end.full, SIZE * this.need(n, end.side, a, b) / D);
+  }
+  // how far the eye has to be away to see all of the resting state k from this side, for a piece in its true size
+  need(k, side, a, b) {
+    const { story } = this, [p, j] = story.where[Math.min(k, story.n - 1)], P = this.pts[k] ||= Float32Array.from(story.parts[p].sample(j, k < story.n ? 0 : 1)), c = story.box[k].c, [az, el] = side.map(x => x * Math.PI / 180), sa = Math.sin(az), ca = Math.cos(az), se = Math.sin(el), ce = Math.cos(el); let most = 0;
+    for (let i = 0; i < P.length; i += 3) { const x = P[i] - c[0], y = P[i + 2] - c[2], w = c[1] - P[i + 1]; most = Math.max(most, x * sa * ce + y * se + w * ca * ce + Math.max(Math.abs(y * ce - (x * sa + w * ca) * se) * a, Math.abs(x * ca - w * sa) * b)); }
+    return most;
   }
   // near: 0 while folding, 1 once the finished figure is looked at from close by
   at(pos, near = 0) {

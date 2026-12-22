@@ -81,7 +81,7 @@ $('#first').onclick = () => jump(0); $('#last').onclick = () => jump(cur.n);
 ui.scrub.oninput = () => jump(+ui.scrub.value);
 $('#speed select').onchange = e => { speed = +e.target.value; };
 $('#reset').onclick = () => { free = false; dirty = true; };
-$('#above').onclick = () => { free = true; ang.az = 0; ang.el = 89.9; ang.d = fit(); placeCamera(); dirty = true; };
+$('#above').onclick = () => { const v = view.at(pos, near); free = true; ang.az = 0; ang.el = 89.9; ang.d = Math.max(fit(), zoom(v.r) * view.need(Math.round(pos), [0, 90], ...room)); placeCamera(); dirty = true; };
 addEventListener('keydown', e => {
   if (e.target.matches('#search,select') || e.metaKey || e.ctrlKey || e.altKey) return;
   const f = { ArrowRight: next, ArrowLeft: prev, Home: () => jump(0), End: () => jump(cur.n), ' ': e.target.matches('button') ? null : toggle, s: toggleSim, v: () => setLook(LOOKS[(LOOKS.indexOf(look) + 1) % 3]) }[e.key];
@@ -122,7 +122,13 @@ function pace(now) {
   const d = now - before; before = now; if (settled || d > 100 || !(sum += d, ++count >= 30)) return; const avg = sum / count; sum = count = 0;
   if (tried && avg > tried.avg * .85) { ratio = tried.ratio; settled = true; resize(); } else if (avg > 24 && ratio > .8) { tried = { ratio, avg }; ratio = Math.max(.8, ratio * .75); resize(); } else tried = null;
 }
-function resize() { const b = canvas.parentElement.getBoundingClientRect(); renderer.setPixelRatio(ratio); renderer.setSize(b.width, b.height, false); studio.setSize(canvas.width, canvas.height); looks.setSize(canvas.width, canvas.height); camera.aspect = b.width / b.height; camera.setViewOffset(b.width, b.height, 0, b.height * 0.075, b.width, b.height); camera.updateProjectionMatrix(); dirty = true; }
+// The piece stands in the middle of the free space between the buttons above and the controls below
+let room = [4, 4];
+function settle(b = canvas.parentElement.getBoundingClientRect()) {
+  const at = (q, side) => $(q).getBoundingClientRect()[side] - b.top, top = Math.max(at('#top', 'bottom'), at('#tools', 'bottom')), low = at('#player', 'top'), far = b.height / 2 / Math.tan(camera.fov / 2 * Math.PI / 180);
+  room = [far / Math.max(b.height * .2, (low - top) / 2 - 12), far / Math.max(60, b.width / 2 - 16)]; camera.setViewOffset(b.width, b.height, 0, (b.height - top - low) / 2, b.width, b.height); camera.updateProjectionMatrix(); view?.fit(...room, fit());
+}
+function resize() { const b = canvas.parentElement.getBoundingClientRect(); renderer.setPixelRatio(ratio); renderer.setSize(b.width, b.height, false); studio.setSize(canvas.width, canvas.height); looks.setSize(canvas.width, canvas.height); camera.aspect = b.width / b.height; settle(b); dirty = true; }
 new ResizeObserver(resize).observe(canvas.parentElement);
 
 /* ---------- choosing a model ---------- */
@@ -130,7 +136,7 @@ const clock = M => { let t = 0; for (let i = 0; i < M.n; i++) t += M.seconds(i) 
 function open(id, at = 0) {
   const m = MODELS.find(x => x.id === id) || MODELS[0], M = load(m);
   if (paper) { holder.remove(paper.mesh); paper.dispose(); }
-  cur = M; dropSim(); view = new View(M); paper = new Pages(M, color || m.color); holder.add(paper.mesh); shown = -1;
+  cur = M; dropSim(); view = new View(M); settle(); paper = new Pages(M, color || m.color); holder.add(paper.mesh); shown = -1;
   pos = goal = Math.min(M.n, at); near = +(pos === M.n); playing = false; rest = 0; free = false; dirty = anew = true;
   $('#title h2').textContent = m.name; $('#title p').textContent = `${M.folds} folds${M.cuts ? ` and ${['', 'one cut', 'two cuts'][M.cuts]}` : ''} in ${M.n} steps, ${clock(M)}.`;
   document.title = `${m.name} – Origami in 3D`;
