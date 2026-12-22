@@ -26,10 +26,14 @@ const flaps = (p, x, { name, deg, pleats, set }) => {
     p.pre(other ? 'The same pleats on this side.' : `Crease ${['four', 'five', 'six', 'seven'][pleats - 4]} pleats into it, opening each one again.`, R.map(([u, v]) => [f(u), f(v), f(m), 1])); }
   p.turn('Roll it back.', 'h');
   return () => spread(p, back => [{ a, b: E, m, n: 1, deg, back }], back => R.map(([u, v], i) => ({ a: u, b: v, m, n: 1, deg: pleat(i, set), back })), `Swing the ${name} out.`); };
-const NECK = 'Open the front end and tuck it up between the two sides. It becomes the neck.', HEAD = 'Tuck the end of the neck forward to make the head.', TAIL = 'Tuck the back end up to make the tail.';
+// A point that has been tucked up is bent in an arc, one small wedge after the other, from its foot to its tip. of: the fold that tucked it up,
+// at, a: where it leaves the body and in which direction, s: 1 if it bends to the left. bends: [distance to the next wedge, angle]
+const bow = (p, of, key, at, a, s, bends, texts) => bends.forEach(([d, th], i) => { at = on(at, a, d); p.crimp(i ? `${texts[1]} (${i + 1} of ${bends.length}).` : texts[0], null, [{ key, at, a, s, th }], true, of); a += s * th; });
+const ARCH = ['Open the end of the neck a little, fold a narrow wedge on both sides, on the outside, and press it flat again. The neck bends forward.', 'The next wedge, a little further up: the neck arches'];
+const NECK = 'Open the front end and tuck it up between the two sides. It becomes the neck.', TAIL = 'Tuck the back end up to make the tail.';
 
-add('Swan', '#f3efe6', p => { boat(p); const wings = flaps(p, -.24, { name: 'wing', deg: 150, pleats: 7, set: 30 });
-  tuck(p, false, .62, [[60]], [TAIL]); tuck(p, true, -.34, [[100, .48], [205]], [NECK, HEAD]); p.pose(UP, 90, 0, 0); wings(); });
+add('Swan', '#f3efe6', p => { boat(p); const wings = flaps(p, -.24, { name: 'wing', deg: 150, pleats: 7, set: 30 }); tuck(p, false, .62, [[60]], [TAIL]); tuck(p, true, -.34, [[80]], [NECK]);
+  bow(p, p.nid, 'neck', [-.34, 0], 80, 1, [[.26, 16], [.04, 16], [.04, 16], [.04, 16], [.035, 16], [.035, 16], [.035, 40]], ARCH); p.pose(UP, 90, 0, 0); wings(); });
 
 /* ----- the bird base: two narrow points for neck and tail, two wide ones for pleated wings ----- */
 
@@ -82,8 +86,9 @@ const side = (p, lean) => { p.pose(UP, 90, 0, 0); p.pose('Lean it back until it 
 const umbrella = (p, first, then) => { [false, true].forEach(back => { if (back) p.pose(ROUND, 0, 0, 180); p.lift(back ? then : first, [1, -1].map(s => ({ a: [0, 0], b: [0, -1], m: [.06 * s, -.2], n: 1, deg: 45, back }))); }); return p; };
 
 // From here on the limbs turn inside out again and again: paper dyed through, so that the inner side fits wherever it shows
-dyed('Flamingo', '#e8849a', p => { frogBase(p); side(limbs(p, { LF: [-.56, [155]], LB: [-.56, [140, .2], [250]], RF: [-.56, [348, .2], [302, .15], [405]], RB: [-.6, [436]] },
-  { B: ['One becomes a leg. The spare one will hide inside.', 'Open the leg a little and turn it aside, inside out. Push the spare point up inside the body.', 'Bend its knee: a flamingo rests on one leg.'], F: ['They become the other leg and the neck.', 'Turn them aside too. The left one is the leg it stands on, the right one the neck.', 'Bend the neck back again.', 'Tuck the tip of the neck down to make the head.'] }), -115); }, { view: [15, 12] });
+dyed('Flamingo', '#e8849a', p => { frogBase(p); limbs(p, { LF: [-.56, [155]], LB: [-.56, [140, .2], [250]], RF: [-.56, [350]], RB: [-.6, [436]] },
+  { B: ['One becomes a leg. The spare one will hide inside.', 'Open the leg a little and turn it aside, inside out. Push the spare point up inside the body.', 'Bend its knee: a flamingo rests on one leg.'], F: ['They become the other leg and the neck.', 'Turn them aside too. The left one is the leg it stands on, the right one the neck.'] });
+  bow(p, p.nid, 'neck', [0, -.56], 350, -1, [[.17, 20], ...Array.from({ length: 6 }, () => [.027, 20])], ARCH); side(p, -115); }, { view: [15, 12] });
 dyed('Ostrich', '#4a4a55', p => { frogBase(p); side(limbs(p, { LF: [-.56, [130, .22], [190]], LB: [-.56, [165, .22], [215]], RF: [-.56, [325, .3], [240]], RB: [-.6, [436]] },
   { B: ['One becomes a leg. The spare one will hide inside.', 'Open the leg a little and turn it aside, inside out. Push the spare point up inside the body.', 'Bend the knee.'], F: ['They become the other leg and the neck.', 'Turn them aside too, the leg one stride behind the first. The right one is the long neck.', 'Bend the second knee, and tuck the end of the neck forward to make the head.'] }), -105); }, { view: [20, 14] });
 dyed('Stag Beetle', '#3a5f3f', p => { frogBase(p); limbs(p, pairs([-.62, [235, .16], [285]], [-.56, [170, .2], [210]]),

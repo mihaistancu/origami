@@ -16,6 +16,7 @@ export const take = M => { EPS = M.eps; };
 // how many layers above the middle of the stack panel f lies at the spot q of the flat state k. Most panels lie level; those of a long chain
 // of small folds lean on each other like roof tiles (lean.js)
 export const high = (f, k, q) => { const L = f.lean && f.lean[k]; return L ? L[0] * q[0] + L[1] * q[1] + L[2] : f.z[k]; };
+export const tall = (f, k) => high(f, k, ap(f.M[k], cen(f.poly)));   // the same in the middle of the panel
 const TOL = 1e-6;
 const DEG = Math.PI / 180;
 
@@ -395,12 +396,14 @@ export class Paper {
   // a: the direction of the strip there, s: 1 if its open edges lie to the left, else -1, th: the angle }. Inside crimps are made from
   // the tip towards the middle: the strip opens and takes in all that is bent already. Outside crimps (out) are made from the middle
   // towards the tip: the straight rest opens and closes around the strip.
-  crimp(text, half, ends, out = false) {
+  // of: a point that was tucked up by a reverse fold can be bent as well; this is the id of that fold, and its upper half takes the place of half.
+  crimp(text, half, ends, out = false, of = null) {
+    if (of) half = 'h' + of; const strip = f => !of || f.tags.has(of);
     if (ends.some(e => e.th !== ends[0].th)) throw Error('crimps made together need the same angle');
     const id = ++this.nid, k0 = this.k, map = new Map(), low = new Set(), bent = this.bent_ ||= new Map(), list = [];
-    const side = f => f.tags.has(half) ? 1 : 0, first = [0, 1].map(h => this.order.findIndex(f => side(f) === h)), under = first[0] < first[1] ? 0 : 1;
+    const side = f => f.tags.has(half) ? 1 : 0, first = [0, 1].map(h => this.order.findIndex(f => strip(f) && side(f) === h)), under = first[0] < first[1] ? 0 : 1;
     for (const [i, { key, at, a, s, th }] of ends.entries()) {
-      const r = w => [at, [at[0] + t2(a + s * w)[0], at[1] + t2(a + s * w)[1]]], f2 = r(90), f1 = r(90 + th / 2), along = t2(a), u = f => { const c = cen(f.poly.map(p => ap(this._M(f), p))); return [(c[0] - at[0]) * along[0] + (c[1] - at[1]) * along[1], c]; }, near = [at[0] + along[0], at[1] + along[1]], before = out && this.crimps_ && this.crimps_[key], part = before && before.out ? `${before.id}T${before.i}` : null, own = f => !part || f.tags.has(part), free = () => this.faces.filter(f => !bent.has(f) && own(f));   // part: what the bend before this one has turned, the only paper that a further bend outwards can turn
+      const r = w => [at, [at[0] + t2(a + s * w)[0], at[1] + t2(a + s * w)[1]]], f2 = r(90), f1 = r(90 + th / 2), along = t2(a), u = f => { const c = cen(f.poly.map(p => ap(this._M(f), p))); return [(c[0] - at[0]) * along[0] + (c[1] - at[1]) * along[1], c]; }, near = [at[0] + along[0], at[1] + along[1]], before = out && this.crimps_ && this.crimps_[key], part = before && before.out ? `${before.id}T${before.i}` : null, own = f => strip(f) && (!part || f.tags.has(part)), free = () => this.faces.filter(f => !bent.has(f) && own(f));   // part: what the bend before this one has turned, the only paper that a further bend outwards can turn
       for (const f of free()) for (const g of this._split(f, ...f2)) if (g && u(g)[0] < 0) this._split(g, ...f1);
       const R1 = reflection(...f1), T = mul(R1, reflection(...f2));
       for (const f of this.faces) { if (!own(f)) continue; const done = bent.has(f), [x, c] = u(f); if (done ? !out && bent.get(f) === key : x > 0) map.set(f, [i, 'T', T]); else if (!done && sdist(...f1, c) * sdist(...f1, near) > 0) map.set(f, [i, 'W', R1]); }
@@ -411,10 +414,10 @@ export class Paper {
     this._push(f => map.has(f) ? mul(map.get(f)[2], f.M[this.k]) : f.M[this.k]);
     const pick = (lo, what) => this.order.filter(f => low.has(f) === lo && (map.has(f) ? map.get(f)[1] : 'S') === what);
     this.order = out ? [...pick(true, 'T'), ...pick(true, 'W').reverse(), ...this.order.filter(f => !map.has(f)), ...pick(false, 'W').reverse(), ...pick(false, 'T')] : [...pick(true, 'S'), ...pick(true, 'W').reverse(), ...pick(true, 'T'), ...pick(false, 'T'), ...pick(false, 'W').reverse(), ...pick(false, 'S')];
-    this._layers(this.k, { order: this.order, side: new Map(this.order.map(f => [f, low.has(f) ? -1 : 1])) });
+    this._layers(this.k, { order: this.order, side: new Map(this.order.map(f => [f, !strip(f) ? 0 : low.has(f) ? -1 : 1])) });
     for (const f of this.faces) { const m = map.get(f); if (m && (!out || m[1] === 'W') && !bent.has(f)) bent.set(f, ends[m[0]].key); }
     const last = this.crimps_ ||= {}, held = out ? [] : Object.entries(last).filter(([key, c]) => !c.out && !ends.some(e => e.key === key)).map(([, c]) => c); for (const e of list) last[e.key] = { ...e, id, out };   // bends at the other end give way a little while the strip opens
-    return this._step(text, { kind: 'rigid', k0, k1: this.k, motion: { type: 'crimp', id, out, half, under, ends: list, held } });
+    return this._step(text, { kind: 'rigid', k0, k1: this.k, motion: { type: 'crimp', id, out, half, of, under, ends: list, held } });
   }
   // Petal fold: the front point p swings up over the line through v, drawing both sides in.
   petal(text, p, v, c, m) {
@@ -597,21 +600,21 @@ class Model {
     s.l1.forEach((l, r) => {
       const on = F.map((_, i) => i).filter(i => s.l1.findIndex(q => F[i].tags.has(q.id)) === r); if (!on.length) return;
       const sg = Math.sign(l.ang), k = l.k0, has = new Set(on), at = k => new Map(on.map(i => [i, F[i].poly.map(p => ap(F[i].M[k], p))]));
-      const P0 = at(k), most = Math.max(...on.map(i => F[i].z[k] * sg)) + .5, out = p => (p[1] - l.o[1]) * l.d[0] - (p[0] - l.o[0]) * l.d[1];
+      const P0 = at(k), most = Math.max(...on.map(i => tall(F[i], k) * sg)) + .5, out = p => (p[1] - l.o[1]) * l.d[0] - (p[0] - l.o[0]) * l.d[1];
       // height in the flap alone, with nothing between its layers
       // panels that lie flat side by side are one piece of paper and share one height
       const same = (a, b) => [s.k0, s.k1].every(k => a.M[k].every((x, q) => Math.abs(x - b.M[k][q]) < 1e-6)), piece = new Map(on.map(i => [i, [i]]));
       for (const e of this.edges) if (e.b && has.has(e.a.face) && has.has(e.b.face) && same(F[e.a.face], F[e.b.face])) { const A = piece.get(e.a.face), B = piece.get(e.b.face); if (A !== B) { A.push(...B); for (const i of B) piece.set(i, A); } }
-      const level = k => { const P = at(k), z = new Map(); for (const L of [...new Set(piece.values())].sort((a, b) => (F[b[0]].z[k] - F[a[0]].z[k]) * sg)) { const h = Math.min(most - .5, ...L.flatMap(i => [...z].filter(([j]) => meet(P.get(i), P.get(j))).map(([, h]) => h - 1))); for (const i of L) z.set(i, h); } return z; };
+      const level = k => { const P = at(k), z = new Map(); for (const L of [...new Set(piece.values())].sort((a, b) => (tall(F[b[0]], k) - tall(F[a[0]], k)) * sg)) { const h = Math.min(most - .5, ...L.flatMap(i => [...z].filter(([j]) => meet(P.get(i), P.get(j))).map(([, h]) => h - 1))); for (const i of L) z.set(i, h); } return z; };
       const za = level(s.k0), zb = level(s.k1);
       // the depth of each part at the crease, carried on to the panels beyond it
       const root = new Set(); for (const e of this.edges) if (e.b && has.has(e.a.face) !== has.has(e.b.face)) root.add(has.has(e.a.face) ? e.a.face : e.b.face);
-      const top = new Map([...root].map(i => [i, Math.max(...[...root].filter(j => j === i || meet(P0.get(i), P0.get(j))).map(j => F[j].z[k] * sg)) + .5]));
+      const top = new Map([...root].map(i => [i, Math.max(...[...root].filter(j => j === i || meet(P0.get(i), P0.get(j))).map(j => tall(F[j], k) * sg)) + .5]));
       const along = i => P0.get(i).map(p => (p[0] - l.o[0]) * l.d[0] + (p[1] - l.o[1]) * l.d[1]), base = [...top].map(([i, h]) => [Math.min(...along(i)), Math.max(...along(i)), h]);
       for (const i of on) if (!top.has(i)) { const a = along(i), m = a.reduce((x, y) => x + y, 0) / a.length; let best = 1e9; for (const [lo, hi, h] of base) { const q = Math.max(lo - m, m - hi); if (q < best) { best = q; top.set(i, h); } } }
       l.o[2] = most * sg * EPS; const len = Math.max(...[...P0.values()].flat().map(out));
       // a thick stack bends around the middle of all the layers that run over the line, and draws together there like a pressed fold
-      const g = this._pinch(s, l); if (g) { const [lo, hi] = [Math.min, Math.max].map(m => m(...on.map(i => F[i].z[k]))), at = Math.max(0, Math.min(1, (g.mid - lo) / (hi - lo || 1))); for (const z of [za, zb]) { const h = [...z.values()].map(v => v * sg), a = Math.min(...h), b = Math.max(...h), by = g.mid + (mid0(g.mid, lo, hi)) - (a + (b - a) * at); for (const [i, v] of z) z.set(i, v + by * sg); } for (const i of on) top.set(i, g.mid * sg); l.o = [l.o[0], l.o[1], g.mid * EPS]; g.range.set(r, [Math.min(...on.flatMap(i => [za.get(i), zb.get(i)]).map(v => v * sg)), Math.max(...on.flatMap(i => [za.get(i), zb.get(i)]).map(v => v * sg))]); }
+      const g = this._pinch(s, l); if (g) { const [lo, hi] = [Math.min, Math.max].map(m => m(...on.map(i => tall(F[i], k)))), at = Math.max(0, Math.min(1, (g.mid - lo) / (hi - lo || 1))); for (const z of [za, zb]) { const h = [...z.values()].map(v => v * sg), a = Math.min(...h), b = Math.max(...h), by = g.mid + (mid0(g.mid, lo, hi)) - (a + (b - a) * at); for (const [i, v] of z) z.set(i, v + by * sg); } for (const i of on) top.set(i, g.mid * sg); l.o = [l.o[0], l.o[1], g.mid * EPS]; g.range.set(r, [Math.min(...on.flatMap(i => [za.get(i), zb.get(i)]).map(v => v * sg)), Math.max(...on.flatMap(i => [za.get(i), zb.get(i)]).map(v => v * sg))]); }
       for (const i of on) s.flap.set(F[i], { l, j: r, za: za.get(i) * sg, zb: zb.get(i) * sg, own: (top.get(i) ?? most) * sg * EPS, len });
       s.l1.forEach((q, j) => { if (j === r) return; const b = on.filter(i => F[i].tags.has(q.id)); if (b.length) { const g = Math.sign(q.ang); q.o[2] = (Math.max(...b.map(i => za.get(i) * sg * g)) + .5) * g * EPS; } });
     });
@@ -619,7 +622,7 @@ class Model {
   // The line of a lift over which many layers run, with all the flaps that share it: its middle height, and which layers of the body (-1) take part
   _pinch(s, l) {
     const F = this.faces, k = l.k0, line = q => q.k0 === k && Math.abs(q.d[0] * l.d[1] - q.d[1] * l.d[0]) < 1e-5 && Math.abs((q.o[1] - l.o[1]) * l.d[0] - (q.o[0] - l.o[0]) * l.d[1]) < 1e-4, flap = i => s.l1.findIndex(q => F[i].tags.has(q.id)), own = s.l1.map((q, j) => line(q) ? j : -1).filter(j => j >= 0), me = s.l1.indexOf(l), E = [], rest = [];
-    for (const e of this.edges) { if (!e.b) continue; const a = e.a.face, b = e.b.face, x = flap(a), y = flap(b); if (x === y ? x >= 0 : !own.includes(x) && !own.includes(y)) continue; const P = [e.a.c0, e.a.c1].map(c => ap(F[a].M[k], this.V[this.corners[c][1]])), t = P.map(p => (p[0] - l.o[0]) * l.d[0] + (p[1] - l.o[1]) * l.d[1]); const on = P.map(p => Math.abs((p[1] - l.o[1]) * l.d[0] - (p[0] - l.o[0]) * l.d[1]) < 1e-4); if (x === y) { if (on[0] || on[1]) rest.push({ za: F[a].z[k], zb: F[b].z[k], t: t.filter((_, j) => on[j]) }); } else if (on[0] && on[1]) E.push({ x, y, za: F[a].z[k], zb: F[b].z[k], t }); }
+    for (const e of this.edges) { if (!e.b) continue; const a = e.a.face, b = e.b.face, x = flap(a), y = flap(b); if (x === y ? x >= 0 : !own.includes(x) && !own.includes(y)) continue; const P = [e.a.c0, e.a.c1].map(c => ap(F[a].M[k], this.V[this.corners[c][1]])), t = P.map(p => (p[0] - l.o[0]) * l.d[0] + (p[1] - l.o[1]) * l.d[1]); const on = P.map(p => Math.abs((p[1] - l.o[1]) * l.d[0] - (p[0] - l.o[0]) * l.d[1]) < 1e-4); if (x === y) { if (on[0] || on[1]) rest.push({ za: tall(F[a], k), zb: tall(F[b], k), t: t.filter((_, j) => on[j]) }); } else if (on[0] && on[1]) E.push({ x, y, za: tall(F[a], k), zb: tall(F[b], k), t }); }
     // flaps joined to each other belong together
     const set = new Set([me]); for (let more = true; more;) { more = false; for (const e of E) if (e.x >= 0 && e.y >= 0 && set.has(e.x) !== set.has(e.y)) { set.add(e.x); set.add(e.y); more = true; } }
     const on = E.filter(e => set.has(e.x) || set.has(e.y)); if (!on.length) return null; const all = on.flatMap(e => [e.za, e.zb]), lo = Math.min(...all), hi = Math.max(...all), a = (hi - lo + 1) / 2; if (a < MANY) return null;
@@ -664,7 +667,7 @@ class Model {
     const P = this.presses ||= new Map(); while (i >= 0 && i !== null && this.steps[i].kind === 'hold') i--; const s = i === null || i < 0 ? null : this.steps[i], q = s && s.kind === 'q'; if (i !== null) k = s ? s.k1 : 0; const key = q ? 'q' + i : k;
     if (!P.has(key)) {
       const fit = u => smooth(Math.min(1, Math.abs(u.l.ang) / .4)), at = j => q && s.flap && s.flap.get(this.faces[j]);
-      P.set(key, new Press(this, { k, level: j => { const u = at(j), z = this.faces[j].z[k]; return u ? z + (u.zb - z) * fit(u) : z; }, part: j => { const u = at(j); return u ? u.j : -1; }, pivot: j => { const u = at(j); return u ? [(u.own + (u.l.o[2] - u.own) * fit(u)) / EPS, u.own / EPS] : null; }, hinges: q ? s.pinch : [] }));
+      P.set(key, new Press(this, { k, level: j => { const u = at(j), z = tall(this.faces[j], k); return u ? z + (u.zb - z) * fit(u) : this.faces[j].z[k]; }, raise: j => { const u = at(j); return u ? (u.zb - tall(this.faces[j], k)) * fit(u) : 0; }, part: j => { const u = at(j); return u ? u.j : -1; }, pivot: j => { const u = at(j); return u ? [(u.own + (u.l.o[2] - u.own) * fit(u)) / EPS, u.own / EPS] : null; }, hinges: q ? s.pinch : [] }));
     }
     return P.get(key);
   }

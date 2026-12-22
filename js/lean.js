@@ -21,17 +21,18 @@ const invert = ([a, b, c, d, e, f]) => { // of the symmetric matrix [[a, b, c], 
 
 // Works out how the tiles lean in all states from the first crimp on, if only crimps and turns of the whole piece follow.
 export function lean(M) {
-  const F = M.faces, last = M.steps.length - 1, crimped = s => !!s.motion && s.motion.type === 'crimp', fits = s => crimped(s) || s.kind === 'flat' && s.whole || s.kind === 'q' && !s.l1.length || s.kind === 'hold';
+  const F = M.faces, last = M.steps.length - 1, crimped = s => !!s.motion && s.motion.type === 'crimp', fits = s => crimped(s) || s.kind === 'flat' && s.whole || s.kind === 'q' || s.kind === 'hold';
   let from = last + 1; while (from > 0 && fits(M.steps[from - 1])) from--; while (from <= last && !crimped(M.steps[from])) from++; if (from > last) return;
   for (const f of F) f.lean = [];
   const ids = [], known = new Map(); M.leaning = [];
   for (let i = from; i <= last; i++) {
     const s = M.steps[i], { k0, k1 } = s; if (k1 === k0) continue;
+    if (s.kind === 'q') { for (const f of F) f.lean[k1] = f.lean[k0]; continue; }   // a wing is raised: every tile rests as before
     if (s.kind !== 'rigid') { // turned as one piece: every tile turns along
       const { d, ang, spin } = s.moves[0], c = Math.cos(ang), n = Math.sin(ang); for (const f of F) { const [a, b, h] = f.lean[k0]; f.lean[k1] = spin ? [a * c - b * n, a * n + b * c, h] : Math.abs(d[1]) > .5 ? [a, -b, -h] : [-a, b, -h]; } continue; }
-    const { id, half, under, ends } = s.motion, k = k1, P = F.map(f => f.poly.map(p => ap(f.M[k], p))), top = F.map(f => (f.tags.has(half) ? 1 : 0) !== under); ends.forEach((_, q) => ids.push(`${id}T${q}`, `${id}W${q}`));
-    // what was folded over before the first crimp lies above or below the middle as it lies now, whichever half it came from
-    { const S = F.map((_, j) => j).filter(j => !ids.some(t => F[j].tags.has(t))).sort((a, b) => F[a].z[k] - F[b].z[k]); let at = 0, score = 0, best = -1; const all = S.filter(j => top[j]).length; let low = 0, high = all; for (let q = 0; q <= S.length; q++) { score = low + high; if (score > best) { best = score; at = q; } if (q < S.length) { if (top[S[q]]) high--; else low++; } } S.forEach((j, q) => { top[j] = q >= at; }); }
+    const { id, half, of, under, ends } = s.motion, k = k1, P = F.map(f => f.poly.map(p => ap(f.M[k], p))), top = F.map(f => (f.tags.has(half) ? 1 : 0) !== under); ends.forEach((_, q) => ids.push(`${id}T${q}`, `${id}W${q}`));
+    // what was folded over before the first crimp lies above or below the middle as it lies now, whichever half it came from; paper beside the bent point (of) has no say
+    { const S = F.map((_, j) => j).filter(j => !ids.some(t => F[j].tags.has(t))).sort((a, b) => F[a].z[k] - F[b].z[k]); let at = 0, score = 0, best = -1; const strip = j => !of || F[j].tags.has(of), all = S.filter(j => strip(j) && top[j]).length; let low = 0, high = all; for (let q = 0; q <= S.length; q++) { score = low + high; if (score > best) { best = score; at = q; } if (q < S.length && strip(S[q])) { if (top[S[q]]) high--; else low++; } } S.forEach((j, q) => { top[j] = q >= at; }); }
     const name = F.map((f, j) => (top[j] ? '+' : '-') + ids.filter(t => f.tags.has(t)).join());
     for (const up of [true, false]) {
       // the tiles, and how the layers lie in each, counted from its inner side

@@ -32,10 +32,11 @@ const meets = (P, a0, a1, b0, b1) => {
 
 export class Press {
   // state: { k, level(i), part(i), pivot(i) } - the flat state, the height of every panel in it, the flap it belongs to, and for a panel
-  // of a raised flap the height that stays in place while it turns: [in the flap, in the paper it hangs on]
+  // of a raised flap the height that stays in place while it turns: [in the flap, in the paper it hangs on]; raise(i): how far such a panel
+  // is from its place in the flat stack
   // hinges: lines over which a thick stack bends out of the plane, with the layers of each flap and of the body that run over them
-  constructor(M, { k, level, part, pivot = () => null, hinges = [] }) {
-    Object.assign(this, { M, k, level: M.faces.map((_, i) => level(i)), part: M.faces.map((_, i) => part(i)), leans: !!(M.faces[0].lean && M.faces[0].lean[k]) }); const all = [], { leans } = this;
+  constructor(M, { k, level, part, raise = () => 0, pivot = () => null, hinges = [] }) {
+    Object.assign(this, { M, k, level: M.faces.map((_, i) => level(i)), part: M.faces.map((_, i) => part(i)), raise: M.faces.map((_, i) => raise(i)), leans: !!(M.faces[0].lean && M.faces[0].lean[k]) }); const all = [], { leans } = this;
     // level: a panel's place in the order of the stack; high(i, u, v): how high it really lies at a spot, which differs where panels lean
     for (const e of M.edges) {
       if (!e.b) continue; const i = e.a.face, j = e.b.face, A = M.faces[i].M[k], B = M.faces[j].M[k], lo = Math.min(this.level[i], this.level[j]), hi = Math.max(this.level[i], this.level[j]);
@@ -74,7 +75,7 @@ export class Press {
     const far = (g, p) => { const a = (p[0] - g.p[0]) * g.d[0] + (p[1] - g.p[1]) * g.d[1], c = Math.max(0, Math.min(g.l, a)); return Math.hypot(p[0] - g.p[0] - g.d[0] * c, p[1] - g.p[1] - g.d[1] * c); }, big = this.tips.filter(t => t.a >= 1.4);
     for (const t of big) t.full = big.some(o => o !== t && o.part === t.part && o.lo < t.hi && o.hi > t.lo && Math.hypot(o.p[0] - t.p[0], o.p[1] - t.p[1]) < o.reach + t.reach); for (const g of this.folds) g.full = big.some(t => t.full && far(g, t.p) < t.reach + g.reach);
   }
-  high(i, u, v) { return this.leans ? high(this.M.faces[i], this.k, [u, v]) : this.level[i]; }
+  high(i, u, v) { return this.leans ? high(this.M.faces[i], this.k, [u, v]) + this.raise[i] : this.level[i]; }
   // do creases that run in different directions on the sheet meet here? Without those for which `skip` is true
   _meet(L, skip = null) { const on = skip ? L.filter(s => !skip(s)) : L; return on.some(s => Math.abs(s.on[0] * on[0].on[1] - s.on[1] * on[0].on[0]) > 1e-4); }
   _tips(i, skip) { if (!skip) return this.ends[i]; if (this.asked !== skip) { this.asked = skip; this.old = this._ends(this._join(this.single.filter(t => t.edge ? t.spokes.some(s => !skip(s)) : this._meet(t.spokes, skip)))); } return this.old[i]; }
